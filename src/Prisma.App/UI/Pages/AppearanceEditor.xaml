@@ -7,7 +7,7 @@
         <c:SettingRow x:Name="EnabledRow" Title="Usar este estado" Description="Si está apagado, se usa el siguiente estado que corresponda.">
             <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding Enabled}" />
         </c:SettingRow>
-        <c:SettingRow Title="Efecto" Description="Transparente deja ver el fondo; desenfoque y acrílico lo difuminan.">
+        <c:SettingRow Title="Efecto" Description="Transparente deja ver el fondo; desenfoque y acrílico lo difuminan con el color como tinte. Opaco usa el color sin transparencia.">
             <ComboBox Width="190" ItemsSource="{x:Static ui:Labels.Accents}" DisplayMemberPath="Label"
                       SelectedValuePath="Value" SelectedValue="{Binding Accent}" />
         </c:SettingRow>

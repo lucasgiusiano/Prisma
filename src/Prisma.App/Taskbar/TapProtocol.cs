@@ -13,6 +13,13 @@ internal static class TapProtocol
     public const int WM_REQUEST_DUMP = Native.WM_APP + 2;
     public const int WM_ATTACH = Native.WM_APP + 3;
     public const int WM_REQUEST_STATUS = Native.WM_APP + 4;
+    public const int WM_SET_BACKDROP = Native.WM_APP + 5; // desde TAP v2
+
+    /// <summary>Versión de TAP a partir de la cual existe WM_SET_BACKDROP.</summary>
+    public const int BackdropMinVersion = 2;
+    public const int BACKDROP_NONE = 0;
+    public const int BACKDROP_BLUR = 1;
+    public const int BACKDROP_ACRYLIC = 2;
 
     public const uint FLAG_HIDE_FILL = 0x1;
     public const uint FLAG_HIDE_STROKE = 0x2;

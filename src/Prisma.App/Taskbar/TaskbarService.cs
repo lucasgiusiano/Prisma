@@ -24,6 +24,7 @@ public sealed class TaskbarService : IDisposable
     private readonly Dictionary<IntPtr, ResolvedAppearance> _current = new();
     private bool _running;
     private bool _accentFailureReported;
+    private bool _tapBackdrop;
 
     public TapClient Tap { get; }
     public bool IsRunning => _running;
@@ -37,7 +38,16 @@ public sealed class TaskbarService : IDisposable
         _host = host;
         _reports = reports;
         Tap = new TapClient(host, reports, settings.App.Taskbar, settings.App.Diagnostics);
-        Tap.StateChanged += () => StateChanged?.Invoke();
+        Tap.StateChanged += () =>
+        {
+            // Si cambia lo que sabe hacer el TAP (conectó uno v2, o se cayó), el acento cambia.
+            if (_tapBackdrop != Tap.SupportsBackdrop)
+            {
+                _tapBackdrop = Tap.SupportsBackdrop;
+                if (_running) { _current.Clear(); Schedule(); }
+            }
+            StateChanged?.Invoke();
+        };
 
         _winEvent = OnWinEvent;
         _debounce = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(40) };
@@ -191,11 +201,18 @@ public sealed class TaskbarService : IDisposable
 
             if (primaryResult is { } p)
             {
+                var accent = p.Appearance.Accent;
                 uint flags = 0;
-                if (p.Appearance.Accent != AccentType.Normal) flags |= TapProtocol.FLAG_HIDE_FILL;
+                if (accent != AccentType.Normal && !UsesXamlBackdrop(accent)) flags |= TapProtocol.FLAG_HIDE_FILL;
                 if (!p.Appearance.ShowLine) flags |= TapProtocol.FLAG_HIDE_STROKE;
                 if (!p.Appearance.ShowPeek) flags |= TapProtocol.FLAG_HIDE_PEEK;
                 Tap.SetFlags(flags);
+
+                var tint = HexColor.Parse(p.Appearance.Color);
+                Tap.SetBackdrop(
+                    !UsesXamlBackdrop(accent) ? TapProtocol.BACKDROP_NONE
+                        : accent == AccentType.Blur ? TapProtocol.BACKDROP_BLUR : TapProtocol.BACKDROP_ACRYLIC,
+                    ((uint)tint.A << 24) | ((uint)tint.R << 16) | ((uint)tint.G << 8) | tint.B);
             }
 
             if (changed) StateChanged?.Invoke();
@@ -218,9 +235,26 @@ public sealed class TaskbarService : IDisposable
             if (Native.IsWindow(tb)) Apply(tb, r.Appearance);
     }
 
+    /// <summary>
+    /// En Windows 11 los acentos BlurBehind/AcrylicBlurBehind de SetWindowCompositionAttribute se
+    /// pintan negros sobre la barra (verificado en 26300). Ahí el desenfoque lo hace el fondo XAML
+    /// (BackgroundFill): el TAP v2 le pone un AcrylicBrush con el tinte; sin él, queda el nativo.
+    /// </summary>
+    private static bool UsesXamlBackdrop(AccentType accent) =>
+        AppEnvironment.IsWindows11 && accent is AccentType.Blur or AccentType.Acrylic;
+
     private void Apply(IntPtr taskbar, TaskbarAppearance appearance)
     {
         var color = HexColor.Parse(appearance.Color);
+        if (UsesXamlBackdrop(appearance.Accent))
+        {
+            // Acento transparente para que DWM no pinte negro debajo del fondo XAML (EnableHostBackdrop
+            // también sale negro en 26300). Si el TAP no puede teñir el fondo, el tinte va acá.
+            SetAccentOrReport(taskbar, appearance, Native.AccentState.EnableTransparentGradient,
+                Tap.SupportsBackdrop ? 0u : color.ToAbgr());
+            return;
+        }
+
         var state = appearance.Accent switch
         {
             AccentType.Opaque => Native.AccentState.EnableGradient,
@@ -233,7 +267,12 @@ public sealed class TaskbarService : IDisposable
         if (state == Native.AccentState.EnableAcrylicBlurBehind && color.A == 0) color = color with { A = 1 };
         if (state == Native.AccentState.EnableGradient) color = color with { A = 0xFF };
 
-        if (!Native.SetAccent(taskbar, state, color.ToAbgr()) && !_accentFailureReported)
+        SetAccentOrReport(taskbar, appearance, state, color.ToAbgr());
+    }
+
+    private void SetAccentOrReport(IntPtr taskbar, TaskbarAppearance appearance, Native.AccentState state, uint abgr)
+    {
+        if (!Native.SetAccent(taskbar, state, abgr) && !_accentFailureReported)
         {
             _accentFailureReported = true;
             _reports.Create("taskbar.accent_failed", "SetWindowCompositionAttribute falló",
@@ -249,6 +288,7 @@ public sealed class TaskbarService : IDisposable
             Native.SetAccent(tb, Native.AccentState.Disabled, 0, 0);
         _current.Clear();
         Tap.SetFlags(0);
+        Tap.SetBackdrop(TapProtocol.BACKDROP_NONE, 0);
     }
 
     public void Dispose()

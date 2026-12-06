@@ -5,6 +5,8 @@
 // propio fondo ("BackgroundFill") encima del efecto de SetWindowCompositionAttribute.
 // Este TAP observa el árbol visual y oculta ese fondo, la línea superior y el botón
 // "mostrar escritorio" según los flags que manda Prisma.exe.
+// Desde v2 también puede reemplazar el pincel de ese fondo por un AcrylicBrush (desenfoque
+// real con el tinte que elige el usuario), porque en Windows 11 el acento BlurBehind se ve negro.
 //
 // Si una actualización de Windows cambia los nombres/tipos de estos elementos, el TAP
 // lo detecta (status con fill=0, etc.) y Prisma genera un reporte con el árbol XAML.
@@ -16,10 +18,14 @@
 #include <xamlOM.h>
 
 #include <winrt/base.h>
+#undef GetCurrentTime // macro de windows.h que choca con Windows.UI.Xaml.Media.Animation
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.System.h>
+#include <winrt/Windows.UI.h>
 #include <winrt/Windows.UI.Xaml.h>
+#include <winrt/Windows.UI.Xaml.Controls.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
+#include <winrt/Windows.UI.Xaml.Shapes.h>
 
 #include <atomic>
 #include <cwchar>
@@ -34,6 +40,7 @@
 #include "Protocol.h"
 
 namespace wux = winrt::Windows::UI::Xaml;
+namespace wuxm = winrt::Windows::UI::Xaml::Media;
 using winrt::Windows::System::DispatcherQueue;
 
 namespace
@@ -58,6 +65,11 @@ namespace
         DispatcherQueue queue{ nullptr };
         double originalOpacity{ 1.0 };
         wux::Visibility originalVisibility{ wux::Visibility::Visible };
+
+        // Solo Role::Fill: pincel de Windows y el que pusimos nosotros (si hay).
+        wuxm::Brush originalBrush{ nullptr };
+        wuxm::Brush appliedBrush{ nullptr };
+        uint64_t appliedKey{ 0 };
     };
 
     struct NodeInfo
@@ -86,6 +98,10 @@ namespace
     std::vector<FrameInfo> g_frames;
 
     std::atomic<uint32_t> g_flags{ 0 };
+    // (modo << 32) | color ARGB, para leerlos juntos sin lock.
+    std::atomic<uint64_t> g_backdrop{ 0 };
+
+    uint32_t BackdropMode(uint64_t b) { return static_cast<uint32_t>(b >> 32); }
     std::atomic<HWND> g_tapWindow{ nullptr };
     std::atomic<DWORD> g_pendingPid{ 0 };
 
@@ -172,7 +188,8 @@ namespace
             }
         }
         wchar_t buf[160];
-        swprintf_s(buf, L"frames=%d;fill=%d;stroke=%d;peek=%d;flags=%u", frames, fill, stroke, peek, g_flags.load());
+        swprintf_s(buf, L"frames=%d;fill=%d;stroke=%d;peek=%d;flags=%u;backdrop=%u",
+            frames, fill, stroke, peek, g_flags.load(), BackdropMode(g_backdrop.load()));
         return buf;
     }
 
@@ -189,12 +206,99 @@ namespace
         return false;
     }
 
+    // ---------------------------------------------------------------- pincel del fondo
+
+    // BackgroundFill es un Shape (Rectangle) en las builds conocidas; por las dudas se
+    // soportan también Border/Panel/Control.
+    wux::DependencyProperty BrushProperty(wux::UIElement const& el)
+    {
+        if (el.try_as<wux::Shapes::Shape>()) return wux::Shapes::Shape::FillProperty();
+        if (el.try_as<wux::Controls::Border>()) return wux::Controls::Border::BackgroundProperty();
+        if (el.try_as<wux::Controls::Panel>()) return wux::Controls::Panel::BackgroundProperty();
+        if (el.try_as<wux::Controls::Control>()) return wux::Controls::Control::BackgroundProperty();
+        return nullptr;
+    }
+
+    wuxm::Brush GetBrush(wux::UIElement const& el, wux::DependencyProperty const& dp)
+    {
+        return el.GetValue(dp).try_as<wuxm::Brush>();
+    }
+
+    std::wstring DescribeBrush(wuxm::Brush const& brush)
+    {
+        if (!brush) return L"(null)";
+        std::wstring out(winrt::get_class_name(brush));
+        if (auto a = brush.try_as<wuxm::AcrylicBrush>())
+        {
+            wchar_t buf[160];
+            const auto c = a.TintColor();
+            const auto lum = a.TintLuminosityOpacity();
+            swprintf_s(buf, L" source=%d tint=#%02X%02X%02X%02X tintOpacity=%.2f lum=%.2f",
+                static_cast<int>(a.BackgroundSource()), c.R, c.G, c.B, c.A, a.TintOpacity(), lum ? lum.Value() : -1.0);
+            out += buf;
+        }
+        return out;
+    }
+
+    wuxm::Brush MakeBackdropBrush(uint64_t backdrop, wuxm::Brush const& original)
+    {
+        const uint32_t mode = BackdropMode(backdrop);
+        const auto argb = static_cast<uint32_t>(backdrop);
+        const winrt::Windows::UI::Color tint{ 0xFF, static_cast<uint8_t>(argb >> 16), static_cast<uint8_t>(argb >> 8), static_cast<uint8_t>(argb) };
+        const double alpha = static_cast<double>(argb >> 24) / 255.0;
+
+        wuxm::AcrylicBrush brush;
+        // Misma fuente que el pincel de Windows (es la que desenfoca bien en esta build). Si no es
+        // acrílico, Backdrop: HostBackdrop depende del host backdrop de DWM, que sale negro en 26300.
+        const auto native = original ? original.try_as<wuxm::AcrylicBrush>() : nullptr;
+        brush.BackgroundSource(native ? native.BackgroundSource() : wuxm::AcrylicBackgroundSource::Backdrop);
+        brush.TintColor(tint);
+        brush.TintOpacity(alpha);
+        if (mode == PRISMA_BACKDROP_BLUR)
+            brush.TintLuminosityOpacity(winrt::box_value(0.0).as<winrt::Windows::Foundation::IReference<double>>());
+        // Sin efectos de transparencia (o en ahorro de batería) XAML usa este color sólido.
+        brush.FallbackColor({ static_cast<uint8_t>(alpha > 0.8 ? 0xFF : 0xCC), tint.R, tint.G, tint.B });
+        return brush;
+    }
+
+    // Debe correr en el hilo XAML del elemento.
+    void ApplyBackdrop(const std::shared_ptr<Tracked>& t, wux::UIElement const& el, uint64_t backdrop)
+    {
+        const auto dp = BrushProperty(el);
+        if (!dp) return;
+        const auto current = GetBrush(el, dp);
+
+        if (BackdropMode(backdrop) == PRISMA_BACKDROP_NONE)
+        {
+            if (t->appliedBrush && current == t->appliedBrush) el.SetValue(dp, t->originalBrush);
+            t->appliedBrush = nullptr;
+            t->appliedKey = 0;
+            return;
+        }
+
+        // Windows cambió el pincel (tema, VisualState): ése pasa a ser el original a restaurar.
+        if (!t->appliedBrush || current != t->appliedBrush) t->originalBrush = current;
+        if (!t->appliedBrush || t->appliedKey != backdrop)
+        {
+            t->appliedBrush = MakeBackdropBrush(backdrop, t->originalBrush);
+            t->appliedKey = backdrop;
+        }
+        if (current != t->appliedBrush) el.SetValue(dp, t->appliedBrush);
+    }
+
     // Debe correr en el hilo XAML del elemento.
     void ApplyOne(const std::shared_ptr<Tracked>& t)
     {
         auto el = t->element.get();
         if (!el) return;
-        const bool hide = IsHidden(t->role, g_flags.load());
+        bool hide = IsHidden(t->role, g_flags.load());
+
+        if (t->role == Role::Fill)
+        {
+            const uint64_t backdrop = g_backdrop.load();
+            ApplyBackdrop(t, el, backdrop);
+            if (BackdropMode(backdrop) != PRISMA_BACKDROP_NONE) hide = false; // el fondo ES el efecto
+        }
 
         if (t->role == Role::Peek)
         {
@@ -267,13 +371,24 @@ namespace
         // Si explorer (o un VisualState) vuelve a cambiar la propiedad, la re-forzamos.
         const auto dp = role == Role::Peek ? wux::UIElement::VisibilityProperty() : wux::UIElement::OpacityProperty();
         std::weak_ptr<Tracked> weak = t;
-        el.RegisterPropertyChangedCallback(dp, [weak](wux::DependencyObject const&, wux::DependencyProperty const&)
+        auto reapply = [weak](wux::DependencyObject const&, wux::DependencyProperty const&)
         {
             if (auto s = weak.lock())
             {
                 try { ApplyOne(s); } catch (...) {}
             }
-        });
+        };
+        el.RegisterPropertyChangedCallback(dp, reapply);
+        if (role == Role::Fill)
+        {
+            t->originalBrush = nullptr;
+            if (const auto brushDp = BrushProperty(el))
+            {
+                t->originalBrush = GetBrush(el, brushDp);
+                el.RegisterPropertyChangedCallback(brushDp, reapply);
+                Send(PRISMA_CD_LOG, L"BackgroundFill: " + DescribeBrush(t->originalBrush));
+            }
+        }
 
         {
             std::lock_guard lock(g_mutex);
@@ -389,6 +504,10 @@ namespace
             g_flags = static_cast<uint32_t>(wParam);
             ApplyAll();
             return 0;
+        case PRISMA_WM_SET_BACKDROP:
+            g_backdrop = (static_cast<uint64_t>(static_cast<uint32_t>(wParam)) << 32) | static_cast<uint32_t>(lParam);
+            ApplyAll();
+            return 0;
         case PRISMA_WM_REQUEST_DUMP:
             RequestDump();
             return 0;
@@ -401,6 +520,7 @@ namespace
         case WM_HOST_EXITED:
             // Prisma se cerró (o crasheó): restaurar la barra original.
             g_flags = 0;
+            g_backdrop = 0;
             ApplyAll();
             DetachHost();
             return 0;

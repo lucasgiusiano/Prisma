@@ -32,6 +32,7 @@ public sealed class TapClient : IDisposable
     private readonly HashSet<string> _sessionIssues = new();
 
     private uint _flags;
+    private (int Mode, uint Argb) _backdrop;
     private string? _lastDump;
     private Action<string>? _dumpWaiter;
     private int _injectAttempt;
@@ -40,6 +41,10 @@ public sealed class TapClient : IDisposable
     public TapStatus? Status { get; private set; }
     public string? LastError { get; private set; }
     public string? ActiveIssue { get; private set; }
+    /// <summary>Versión que reportó el TAP en HELLO (0 = todavía no conectó).</summary>
+    public int TapVersion { get; private set; }
+    /// <summary>¿El TAP cargado sabe reemplazar el pincel del fondo (desenfoque/acrílico en Windows 11)?</summary>
+    public bool SupportsBackdrop => State == TapState.Connected && TapVersion >= TapProtocol.BackdropMinVersion;
 
     public event Action? StateChanged;
 
@@ -110,6 +115,7 @@ public sealed class TapClient : IDisposable
     public void Stop()
     {
         SendFlags(0, force: true);
+        SendBackdrop((TapProtocol.BACKDROP_NONE, 0), force: true);
         _helloTimeout.Stop();
         _healthTimer.Stop();
         if (State is TapState.Connected or TapState.Injecting) SetState(TapState.Disabled);
@@ -254,6 +260,18 @@ public sealed class TapClient : IDisposable
         if (State == TapState.Connected) ScheduleHealthCheck();
     }
 
+    /// <summary>Fondo XAML de la barra (TAP v2+). Con un TAP viejo el mensaje se ignora.</summary>
+    public void SetBackdrop(int mode, uint argb) => SendBackdrop((mode, argb), force: false);
+
+    private void SendBackdrop((int Mode, uint Argb) backdrop, bool force)
+    {
+        if (backdrop == _backdrop && !force) return;
+        _backdrop = backdrop;
+        var w = Native.FindWindowEx(Native.HWND_MESSAGE, IntPtr.Zero, TapProtocol.TapWindowClass, null);
+        if (w != IntPtr.Zero)
+            Native.PostMessage(w, TapProtocol.WM_SET_BACKDROP, (IntPtr)backdrop.Mode, (IntPtr)unchecked((int)backdrop.Argb));
+    }
+
     public void RequestDump(Action<string> onDump)
     {
         _dumpWaiter = onDump;
@@ -279,8 +297,12 @@ public sealed class TapClient : IDisposable
             case TapProtocol.CD_HELLO:
                 _helloTimeout.Stop();
                 Log.Info($"TAP conectado: {text}");
+                TapVersion = ParseVersion(text);
+                if (TapVersion < TapProtocol.BackdropMinVersion)
+                    Log.Info("TAP viejo cargado en explorer: el desenfoque usa el fondo nativo de Windows hasta que se reinicie explorer.");
                 SetState(TapState.Connected);
                 SendFlags(_flags, force: true);
+                SendBackdrop(_backdrop, force: true);
                 ScheduleHealthCheck();
                 break;
 
@@ -312,6 +334,13 @@ public sealed class TapClient : IDisposable
                 Log.Info("[tap] " + text);
                 break;
         }
+    }
+
+    private static int ParseVersion(string hello)
+    {
+        foreach (var part in hello.Split(';'))
+            if (part.StartsWith("version=") && int.TryParse(part["version=".Length..], out var v)) return v;
+        return 1;
     }
 
     private static TapStatus ParseStatus(string text)

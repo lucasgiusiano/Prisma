@@ -45,7 +45,7 @@ public sealed class RuleCollection
     [JsonPropertyName("window_title")] public Dictionary<string, RuleSet> WindowTitle { get; set; } = new();
     [JsonPropertyName("process_name")] public Dictionary<string, RuleSet> ProcessName { get; set; } = new();
 
-    public bool IsEmpty => WindowClass.Count == 0 && WindowTitle.Count == 0 && ProcessName.Count == 0;
+    [JsonIgnore] public bool IsEmpty => WindowClass.Count == 0 && WindowTitle.Count == 0 && ProcessName.Count == 0;
 }
 
 public sealed class WindowStateAppearance : OptionalTaskbarAppearance
