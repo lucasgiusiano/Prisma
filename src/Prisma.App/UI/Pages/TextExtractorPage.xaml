@@ -1,0 +1,42 @@
+<UserControl x:Class="Prisma.App.UI.Pages.TextExtractorPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Prisma.App.UI.Controls">
+    <StackPanel>
+        <TextBlock Text="Extraer texto" Style="{StaticResource PageTitle}" />
+        <TextBlock Style="{StaticResource PageSubtitle}"
+                   Text="Seleccioná un área de la pantalla y el texto queda en el portapapeles. Usa el OCR que trae Windows: todo local, nada sale de la PC." />
+
+        <c:SettingRow Icon="&#xE765;" Title="Atajo">
+            <c:HotkeyBox Hotkey="{Binding Hotkey}" />
+        </c:SettingRow>
+        <c:SettingRow Icon="&#xF2B7;" Title="Idioma del OCR" Description="Automático usa los idiomas de tu perfil de Windows.">
+            <ComboBox x:Name="LanguageCombo" Width="220" DisplayMemberPath="Label" SelectedValuePath="Tag" SelectionChanged="Language_Changed" />
+        </c:SettingRow>
+        <c:SettingRow Icon="&#xEA8F;" Title="Mostrar aviso al copiar">
+            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ShowNotification}" />
+        </c:SettingRow>
+
+        <Border x:Name="NoLangCard" Style="{StaticResource CardBorder}" Background="#1FF2C46D" BorderBrush="#55F2C46D" Visibility="Collapsed" Margin="0,8,0,4">
+            <TextBlock TextWrapping="Wrap"
+                       Text="No hay paquetes de OCR instalados. Configuración → Hora e idioma → Idioma y región → agregá (o editá) un idioma con la opción «Reconocimiento óptico de caracteres»." />
+        </Border>
+
+        <TextBlock Text="Cómo usarlo" Style="{StaticResource Section}" />
+        <Border Style="{StaticResource CardBorder}">
+            <StackPanel>
+                <TextBlock TextWrapping="Wrap" Margin="0,0,0,6"><Run FontWeight="SemiBold" Text="Arrastrar:" /> selecciona el área. Al soltar se copia el texto respetando los saltos de línea.</TextBlock>
+                <TextBlock TextWrapping="Wrap" Margin="0,0,0,6"><Run FontWeight="SemiBold" Text="Shift al soltar:" /> todo en una sola línea (útil para copiar párrafos cortados).</TextBlock>
+                <TextBlock TextWrapping="Wrap"><Run FontWeight="SemiBold" Text="Esc o clic derecho:" /> cancelar.</TextBlock>
+            </StackPanel>
+        </Border>
+        <Button Style="{StaticResource AccentButton}" HorizontalAlignment="Left" Margin="0,12,0,0" Click="Try_Click">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE8C8;" Foreground="#FF101014" FontSize="13" Margin="0,0,8,0" />
+                <TextBlock Text="Probar ahora" />
+            </StackPanel>
+        </Button>
+        <TextBox x:Name="LastText" Margin="0,12,0,0" MinHeight="80" TextWrapping="Wrap" AcceptsReturn="True" IsReadOnly="True"
+                 Visibility="Collapsed" FontFamily="Cascadia Mono, Consolas" />
+    </StackPanel>
+</UserControl>

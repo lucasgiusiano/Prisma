@@ -1,0 +1,101 @@
+namespace Prisma.Core.Settings;
+
+public sealed class AppSettings
+{
+    public GeneralSettings General { get; set; } = new();
+    public TaskbarModuleSettings Taskbar { get; set; } = new();
+    public BrightnessSettings Brightness { get; set; } = new();
+    public ColorPickerSettings ColorPicker { get; set; } = new();
+    public TextExtractorSettings TextExtractor { get; set; } = new();
+    public AwakeSettings Awake { get; set; } = new();
+    public DiagnosticsSettings Diagnostics { get; set; } = new();
+}
+
+public sealed class GeneralSettings
+{
+    public bool StartWithWindows { get; set; } = true;
+    public bool ShowNotifications { get; set; } = true;
+    public bool FirstRunCompleted { get; set; }
+}
+
+public sealed class TaskbarModuleSettings
+{
+    public bool Enabled { get; set; } = true;
+    /// <summary>Inyectar ExplorerTAP en Windows 11 (necesario para transparencia real).</summary>
+    public bool UseExplorerTap { get; set; } = true;
+    /// <summary>Re-aplicación periódica de seguridad, en ms.</summary>
+    public int ReapplyIntervalMs { get; set; } = 1500;
+}
+
+public sealed class BrightnessSettings
+{
+    public int Step { get; set; } = 10;
+    public string? HotkeyUp { get; set; }
+    public string? HotkeyDown { get; set; }
+    public List<BrightnessPreset> Presets { get; set; } =
+    [
+        new() { Name = "Día", Global = 80 },
+        new() { Name = "Noche", Global = 25 },
+    ];
+    public bool ScheduleEnabled { get; set; }
+    public List<BrightnessScheduleEntry> Schedule { get; set; } =
+    [
+        new() { Time = "08:00", Preset = "Día" },
+        new() { Time = "20:30", Preset = "Noche" },
+    ];
+    /// <summary>Monitores ocultos en el flyout (por Id).</summary>
+    public List<string> HiddenMonitors { get; set; } = new();
+}
+
+public sealed class BrightnessPreset
+{
+    public string Name { get; set; } = "Preset";
+    /// <summary>Valor para todos los monitores que no tengan valor propio.</summary>
+    public int? Global { get; set; }
+    /// <summary>Valores por monitor (Id → 0-100).</summary>
+    public Dictionary<string, int> PerMonitor { get; set; } = new();
+    public string? Hotkey { get; set; }
+
+    public int? ValueFor(string monitorId) =>
+        PerMonitor.TryGetValue(monitorId, out var v) ? v : Global;
+}
+
+public sealed class BrightnessScheduleEntry
+{
+    /// <summary>HH:mm</summary>
+    public string Time { get; set; } = "08:00";
+    public string Preset { get; set; } = "";
+}
+
+public sealed class ColorPickerSettings
+{
+    public string Hotkey { get; set; } = "Win+Shift+C";
+    public string DefaultFormat { get; set; } = "HEX";
+    public int HistorySize { get; set; } = 16;
+    public List<string> History { get; set; } = new();
+}
+
+public sealed class TextExtractorSettings
+{
+    public string Hotkey { get; set; } = "Win+Shift+E";
+    /// <summary>Tag BCP-47 (ej. "es-UY") o null para usar los idiomas del perfil.</summary>
+    public string? Language { get; set; }
+    public bool ShowNotification { get; set; } = true;
+}
+
+public sealed class AwakeSettings
+{
+    public string? Hotkey { get; set; }
+    public bool KeepDisplayOn { get; set; } = true;
+    /// <summary>0 = indefinido.</summary>
+    public int DefaultMinutes { get; set; }
+}
+
+public sealed class DiagnosticsSettings
+{
+    /// <summary>Si está vacío se usa la URL compilada en el ensamblado.</summary>
+    public string? RepositoryUrl { get; set; }
+    public bool NotifyOnReport { get; set; } = true;
+    /// <summary>Último build de Windows en el que la barra funcionó bien.</summary>
+    public string? LastGoodWindowsBuild { get; set; }
+}

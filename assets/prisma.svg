@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="l" x1="0" y1="0" x2="0.6" y2="1">
+      <stop offset="0" stop-color="#7DE3FF"/><stop offset="1" stop-color="#5B8CFF"/>
+    </linearGradient>
+    <linearGradient id="r" x1="0.2" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#9B7BFF"/><stop offset="1" stop-color="#FF7AC6"/>
+    </linearGradient>
+    <clipPath id="c"><path d="M105.50,64.87 Q128.00,26.00 150.50,64.87 L215.41,176.97 Q238.00,216.00 192.90,216.00 L63.10,216.00 Q18.00,216.00 40.59,176.97 Z"/></clipPath>
+  </defs>
+  <g clip-path="url(#c)" transform="translate(0,8)">
+    <polygon points="0,0 128,-14 150,256 0,256" fill="url(#l)"/>
+    <polygon points="128,-14 256,0 256,256 150,256" fill="url(#r)"/>
+    <line x1="128" y1="26" x2="150" y2="216" stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="5"/>
+  </g>
+</svg>

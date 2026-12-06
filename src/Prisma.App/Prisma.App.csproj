@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <UseWPF>true</UseWPF>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <AssemblyName>Prisma</AssemblyName>
+    <RootNamespace>Prisma.App</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\..\assets\prisma.ico</ApplicationIcon>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- WPF0001: ThemeMode (Fluent) sigue marcado como experimental -->
+    <NoWarn>$(NoWarn);WPF0001;CA1416</NoWarn>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Management" Version="10.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Prisma.Core\Prisma.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="RepositoryUrl" Value="$(RepositoryUrl)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="..\..\assets\prisma-256.png" Link="Assets\prisma-256.png" />
+    <None Include="..\..\assets\prisma.ico" Link="prisma.ico" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\assets\prisma-tray.ico" Link="prisma-tray.ico" CopyToOutputDirectory="PreserveNewest" />
+    <!-- DLL nativa (la genera CMake: native/ExplorerTap → build/native). La CI la copia acá. -->
+    <None Include="..\..\build\native\PrismaExplorerTap.dll" Link="PrismaExplorerTap.dll"
+          CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\build\native\PrismaExplorerTap.dll')" />
+  </ItemGroup>
+
+</Project>

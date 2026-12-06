@@ -1,0 +1,58 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      # Variables del Developer Prompt (WindowsSdkDir, etc.) para encontrar C++/WinRT
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Compilar TAP nativo (C++)
+        shell: pwsh
+        run: |
+          cmake -S native/ExplorerTap -B build/native-obj -A x64
+          cmake --build build/native-obj --config Release
+          New-Item -ItemType Directory -Force build/native | Out-Null
+          Copy-Item build/native-obj/Release/PrismaExplorerTap.dll build/native/
+
+      - name: Tests
+        run: dotnet test tests/Prisma.Core.Tests -c Release
+
+      - name: Publicar
+        shell: pwsh
+        run: |
+          dotnet publish src/Prisma.App -c Release -r win-x64 --self-contained false -o publish
+          if (-not (Test-Path publish/PrismaExplorerTap.dll)) { throw "Falta PrismaExplorerTap.dll en publish/" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Prisma-win-x64
+          path: publish/
+
+      - name: Zip para release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: Compress-Archive -Path publish/* -DestinationPath Prisma-win-x64.zip
+
+      - uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          files: Prisma-win-x64.zip

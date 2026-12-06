@@ -1,0 +1,25 @@
+<UserControl x:Class="Prisma.App.UI.Pages.AppearanceEditor"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="clr-namespace:Prisma.App.UI"
+             xmlns:c="clr-namespace:Prisma.App.UI.Controls">
+    <StackPanel Margin="0,8,0,4">
+        <c:SettingRow x:Name="EnabledRow" Title="Usar este estado" Description="Si está apagado, se usa el siguiente estado que corresponda.">
+            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding Enabled}" />
+        </c:SettingRow>
+        <c:SettingRow Title="Efecto" Description="Transparente deja ver el fondo; desenfoque y acrílico lo difuminan.">
+            <ComboBox Width="190" ItemsSource="{x:Static ui:Labels.Accents}" DisplayMemberPath="Label"
+                      SelectedValuePath="Value" SelectedValue="{Binding Accent}" />
+        </c:SettingRow>
+        <c:SettingRow Title="Color" Description="Tinte #RRGGBBAA. Con alfa 0 no hay tinte.">
+            <c:ColorField Value="{Binding Color}" />
+        </c:SettingRow>
+        <c:SettingRow Title="Botón «Mostrar escritorio»" Description="La franja del extremo derecho de la barra.">
+            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ShowPeek}" />
+        </c:SettingRow>
+        <c:SettingRow Title="Línea superior" Description="Borde fino que Windows 11 dibuja arriba de la barra.">
+            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ShowLine}" />
+        </c:SettingRow>
+        <TextBlock x:Name="RulesText" Style="{StaticResource Caption}" Margin="4,6,0,0" Visibility="Collapsed" />
+    </StackPanel>
+</UserControl>

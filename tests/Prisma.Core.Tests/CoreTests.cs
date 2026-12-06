@@ -1,0 +1,114 @@
+using System.Text.Json;
+using Prisma.Core.Brightness;
+using Prisma.Core.Colors;
+using Prisma.Core.Settings;
+using Prisma.Core.Taskbar;
+using Xunit;
+
+namespace Prisma.Core.Tests;
+
+public class HexColorTests
+{
+    [Theory]
+    [InlineData("#00000000", 0, 0, 0, 0)]
+    [InlineData("#FF8000", 255, 128, 0, 255)]
+    [InlineData("#f80c", 255, 136, 0, 204)]
+    [InlineData("#123", 0x11, 0x22, 0x33, 255)]
+    public void Parses(string text, int r, int g, int b, int a)
+    {
+        Assert.True(HexColor.TryParse(text, out var c));
+        Assert.Equal(new HexColor((byte)r, (byte)g, (byte)b, (byte)a), c);
+    }
+
+    [Fact]
+    public void ToAbgr_OrdersBytes() =>
+        Assert.Equal(0x80030201u, new HexColor(1, 2, 3, 0x80).ToAbgr());
+
+    [Fact]
+    public void RejectsGarbage() => Assert.False(HexColor.TryParse("#xyz", out _));
+}
+
+public class TaskbarConfigTests
+{
+    private const string UserConfig = """
+        // comentario estilo JSONC
+        {
+          "$schema": "https://TranslucentTB.github.io/settings.schema.json",
+          "desktop_appearance": { "accent": "clear", "color": "#00000000", "show_peek": false, "show_line": false, "blur_radius": 9.0 },
+          "visible_window_appearance": { "enabled": true, "accent": "clear", "color": "#00000000", "show_peek": true, "show_line": false, "blur_radius": 9.0,
+            "rules": { "window_class": {}, "window_title": {}, "process_name": { "Code.exe": { "accent": "acrylic", "color": "#10101080" } } } },
+          "maximized_window_appearance": { "enabled": true, "accent": "blur", "color": "#00000000", "show_peek": true, "show_line": false, "blur_radius": 9.0,
+            "rules": { "window_class": {}, "window_title": {}, "process_name": {} } },
+          "battery_saver_appearance": { "enabled": false, "accent": "opaque", "color": "#00000000" },
+          "ignored_windows": { "window_class": [], "window_title": [], "process_name": ["Rainmeter.exe"] },
+          "hide_tray": false,
+          "verbosity": "warn",
+        }
+        """;
+
+    private static TaskbarConfig Load() => JsonSerializer.Deserialize<TaskbarConfig>(UserConfig, JsonStore.Options)!;
+
+    [Fact]
+    public void LoadsTranslucentTbFormat()
+    {
+        var cfg = Load();
+        Assert.Equal(AccentType.Clear, cfg.DesktopAppearance.Accent);
+        Assert.Equal(AccentType.Blur, cfg.MaximizedWindowAppearance.Accent);
+        Assert.False(cfg.DesktopAppearance.ShowPeek);
+        Assert.Single(cfg.VisibleWindowAppearance.Rules.ProcessName);
+        Assert.True(cfg.Extra!.ContainsKey("hide_tray"));
+    }
+
+    [Fact]
+    public void RoundTripKeepsSnakeCaseAndUnknownKeys()
+    {
+        var json = JsonStore.Serialize(Load());
+        Assert.Contains("\"desktop_appearance\"", json);
+        Assert.Contains("\"accent\": \"blur\"", json);
+        Assert.Contains("\"hide_tray\"", json);
+    }
+
+    private static WindowSnapshot W(string proc, bool max = false, bool fg = false) => new("Cls", "Título", proc, max, fg);
+
+    [Fact]
+    public void DesktopWhenNoWindows() =>
+        Assert.Equal(TaskbarState.Desktop, TaskbarStateResolver.Resolve(Load(), [], ShellOverlay.None, false).State);
+
+    [Fact]
+    public void MaximizedBeatsVisible() =>
+        Assert.Equal(TaskbarState.MaximizedWindow,
+            TaskbarStateResolver.Resolve(Load(), [W("a.exe"), W("b.exe", max: true)], ShellOverlay.None, false).State);
+
+    [Fact]
+    public void StartOverlayWins() =>
+        Assert.Equal(TaskbarState.StartOpened,
+            TaskbarStateResolver.Resolve(Load(), [W("b.exe", max: true)], ShellOverlay.Start, false).State);
+
+    [Fact]
+    public void IgnoredWindowsDoNotCount() =>
+        Assert.Equal(TaskbarState.Desktop,
+            TaskbarStateResolver.Resolve(Load(), [W("rainmeter.exe")], ShellOverlay.None, false).State);
+
+    [Fact]
+    public void ProcessRuleApplies()
+    {
+        var r = TaskbarStateResolver.Resolve(Load(), [W("code.exe", fg: true)], ShellOverlay.None, false);
+        Assert.Equal(AccentType.Acrylic, r.Appearance.Accent);
+        Assert.Equal("process_name:Code.exe", r.MatchedRule);
+    }
+}
+
+public class ColorAndScheduleTests
+{
+    [Fact]
+    public void Hsl() => Assert.Equal("hsl(0, 100%, 50%)", ColorFormats.Get("HSL").Format(new Rgb(255, 0, 0)));
+
+    [Fact]
+    public void ScheduleWrapsAroundMidnight()
+    {
+        var entries = new[] { new BrightnessScheduleEntry { Time = "08:00", Preset = "Día" }, new BrightnessScheduleEntry { Time = "20:30", Preset = "Noche" } };
+        Assert.Equal("Noche", BrightnessSchedule.ActiveAt(entries, new TimeOnly(2, 0))!.Preset);
+        Assert.Equal("Día", BrightnessSchedule.ActiveAt(entries, new TimeOnly(12, 0))!.Preset);
+        Assert.Equal("Noche", BrightnessSchedule.ActiveAt(entries, new TimeOnly(21, 0))!.Preset);
+    }
+}

@@ -1,0 +1,4 @@
+LIBRARY PrismaExplorerTap
+EXPORTS
+    DllGetClassObject PRIVATE
+    DllCanUnloadNow PRIVATE

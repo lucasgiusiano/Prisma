@@ -1,0 +1,48 @@
+<UserControl x:Class="Prisma.App.UI.Pages.TaskbarPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Prisma.App.UI.Controls">
+    <StackPanel>
+        <TextBlock Text="Barra de tareas" Style="{StaticResource PageTitle}" />
+        <TextBlock Style="{StaticResource PageSubtitle}"
+                   Text="Reemplaza a TranslucentTB. La apariencia cambia según lo que haya en pantalla; la config es compatible con su settings.json." />
+
+        <c:SettingRow Icon="&#xE75B;" Title="Personalizar la barra de tareas" Description="Al apagarlo, la barra vuelve al estilo de Windows.">
+            <CheckBox x:Name="EnabledSwitch" Style="{StaticResource Switch}" Click="Enabled_Click" />
+        </c:SettingRow>
+
+        <Border Style="{StaticResource CardBorder}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock x:Name="StateText" FontSize="14" />
+                    <TextBlock x:Name="TapText" Style="{StaticResource Caption}" Margin="0,4,0,0" />
+                </StackPanel>
+                <Ellipse x:Name="TapDot" Grid.Column="1" Width="10" Height="10" VerticalAlignment="Center" />
+            </Grid>
+        </Border>
+
+        <TextBlock Text="Apariencia por estado" Style="{StaticResource Section}" />
+        <StackPanel x:Name="StatesPanel" />
+
+        <TextBlock Text="Avanzado" Style="{StaticResource Section}" />
+        <c:SettingRow Icon="&#xE943;" Title="Ocultar el fondo XAML (Windows 11)"
+                      Description="Carga PrismaExplorerTap.dll en explorer para quitar el fondo que Windows 11 pinta encima del efecto. Sin esto, la barra no queda transparente.">
+            <CheckBox x:Name="TapSwitch" Style="{StaticResource Switch}" Click="Tap_Click" />
+        </c:SettingRow>
+        <c:SettingRow Icon="&#xE70F;" Title="Editar taskbar.json" Description="Reglas por app, ventanas ignoradas y todo lo demás. Se recarga solo al guardar.">
+            <Button Content="Abrir" Padding="16,6" Click="EditJson_Click" />
+        </c:SettingRow>
+        <c:SettingRow Icon="&#xE8B5;" Title="Importar desde TranslucentTB" Description="Busca el settings.json de TranslucentTB (Store o portable).">
+            <Button Content="Importar" Padding="16,6" Click="Import_Click" />
+        </c:SettingRow>
+        <c:SettingRow Icon="&#xE777;" Title="Restablecer" Description="Vuelve a la configuración por defecto.">
+            <Button Content="Restablecer" Padding="16,6" Click="Reset_Click" />
+        </c:SettingRow>
+        <TextBlock Style="{StaticResource Caption}" Margin="4,10,0,0"
+                   Text="blur_radius se conserva en el JSON por compatibilidad, pero Windows no permite elegir el radio con este método." />
+    </StackPanel>
+</UserControl>

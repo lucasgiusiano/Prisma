@@ -1,0 +1,81 @@
+using System.Windows;
+using System.Windows.Threading;
+using Prisma.App.Interop;
+using Prisma.App.Services;
+using Prisma.Core.Diagnostics;
+
+namespace Prisma.App;
+
+public partial class App : Application
+{
+    private const string MutexName = "Prisma.SingleInstance.eedf8256";
+    private Mutex? _mutex;
+    private bool _crashReported;
+
+    public static AppServices Services { get; private set; } = null!;
+
+    protected override async void OnStartup(StartupEventArgs e)
+    {
+        _mutex = new Mutex(true, MutexName, out var isFirst);
+        if (!isFirst)
+        {
+            // Ya hay una instancia: pedirle que muestre la configuración y salir.
+            var host = Native.FindWindow(null, HostWindow.Title);
+            if (host != IntPtr.Zero) Native.PostMessage(host, HostWindow.WM_SHOW_SETTINGS, IntPtr.Zero, IntPtr.Zero);
+            Shutdown();
+            return;
+        }
+
+        base.OnStartup(e);
+        Log.Initialize(AppEnvironment.LogsDir);
+        DispatcherUnhandledException += OnDispatcherException;
+        AppDomain.CurrentDomain.UnhandledException += (_, a) => OnCrash(a.ExceptionObject as Exception, fatal: true);
+        TaskScheduler.UnobservedTaskException += (_, a) => { Log.Error("Task no observada", a.Exception); a.SetObserved(); };
+
+        try { Native.SetPreferredAppMode(2); Native.FlushMenuThemes(); } catch { /* menús en modo claro, no es grave */ }
+
+        Services = new AppServices();
+        await Services.StartAsync();
+
+        var trayOnly = e.Args.Contains("--tray", StringComparer.OrdinalIgnoreCase);
+        if (!trayOnly || !Services.Settings.App.General.FirstRunCompleted)
+        {
+            Services.ShowSettings();
+            Services.Settings.App.General.FirstRunCompleted = true;
+            Services.Settings.Flush();
+        }
+    }
+
+    private void OnDispatcherException(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        OnCrash(e.Exception, fatal: false);
+        e.Handled = true; // una app de bandeja no debería morir por un error de UI
+    }
+
+    private void OnCrash(Exception? ex, bool fatal)
+    {
+        Log.Error(fatal ? "Excepción fatal" : "Excepción no controlada", ex);
+        if (_crashReported) return;
+        _crashReported = true;
+        try
+        {
+            Services?.Reports.Create("app.crash", fatal ? "Prisma se cerró por un error" : "Error no controlado en Prisma",
+                ex?.Message ?? "Excepción desconocida", ReportSeverity.Error,
+                hint: "Ver el stack trace adjunto.",
+                attachments: new() { ["Excepción"] = ex?.ToString() ?? "(null)" });
+        }
+        catch { }
+        if (fatal)
+        {
+            try { Services?.Dispose(); } catch { } // restaurar la barra antes de morir
+        }
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        try { Services?.Dispose(); }
+        catch (Exception ex) { Log.Error("Dispose", ex); }
+        _mutex?.Dispose();
+        base.OnExit(e);
+    }
+}
