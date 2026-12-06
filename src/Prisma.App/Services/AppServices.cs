@@ -95,6 +95,8 @@ public sealed class AppServices : IDisposable
             Hotkeys.Register($"Preset {p.Name}", p.Hotkey, () => Brightness.ApplyPreset(p, fromHotkey: true));
         }
 
+        Hotkeys.NotifyChanged();
+
         var conflicts = string.Join(", ", Hotkeys.Conflicts);
         if (conflicts == _notifiedConflicts) return; // no repetir el aviso en cada guardado
         _notifiedConflicts = conflicts;

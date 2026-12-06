@@ -20,6 +20,9 @@
     <SolidColorBrush x:Key="Ok" Color="#FF6CCB8E" />
     <SolidColorBrush x:Key="Warn" Color="#FFF2C46D" />
     <SolidColorBrush x:Key="Bad" Color="#FFF27777" />
+    <SolidColorBrush x:Key="NavText" Color="#FFE2E2E7" />
+    <SolidColorBrush x:Key="InputBg" Color="#FF2F2F34" />
+    <SolidColorBrush x:Key="InputBgHover" Color="#FF37373D" />
 
     <LinearGradientBrush x:Key="PrismGradient" StartPoint="0,0" EndPoint="1,1">
         <GradientStop Offset="0" Color="#FF7DE3FF" />
@@ -176,6 +179,7 @@
     <!-- ============================================================ navegación -->
     <Style x:Key="NavList" TargetType="ListBox">
         <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{StaticResource NavText}" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
         <Setter Property="ItemContainerStyle">
@@ -183,6 +187,8 @@
                 <Style TargetType="ListBoxItem">
                     <Setter Property="FocusVisualStyle" Value="{x:Null}" />
                     <Setter Property="Cursor" Value="Hand" />
+                    <Setter Property="Foreground" Value="{StaticResource NavText}" />
+                    <Setter Property="FontSize" Value="14" />
                     <Setter Property="Template">
                         <Setter.Value>
                             <ControlTemplate TargetType="ListBoxItem">
@@ -196,10 +202,13 @@
                                 <ControlTemplate.Triggers>
                                     <Trigger Property="IsMouseOver" Value="True">
                                         <Setter TargetName="Bd" Property="Background" Value="#0FFFFFFF" />
+                                        <Setter Property="Foreground" Value="White" />
                                     </Trigger>
                                     <Trigger Property="IsSelected" Value="True">
                                         <Setter TargetName="Bd" Property="Background" Value="#14FFFFFF" />
                                         <Setter TargetName="Pill" Property="Opacity" Value="1" />
+                                        <Setter Property="Foreground" Value="White" />
+                                        <Setter Property="FontWeight" Value="SemiBold" />
                                     </Trigger>
                                 </ControlTemplate.Triggers>
                             </ControlTemplate>
@@ -332,6 +341,58 @@
                             <Setter TargetName="Bd" Property="Background" Value="{StaticResource Accent}" />
                             <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Accent}" />
                             <Setter Property="Foreground" Value="#FF101014" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ============================================================ caja de atajo -->
+    <Style TargetType="c:HotkeyBox">
+        <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
+        <Setter Property="Background" Value="{StaticResource InputBg}" />
+        <Setter Property="BorderBrush" Value="{StaticResource StrokeStrong}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="10,6" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="SelectionBrush" Value="{StaticResource AccentSoft}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="c:HotkeyBox">
+                    <StackPanel>
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                            <ScrollViewer x:Name="PART_ContentHost" Focusable="False"
+                                          HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden" />
+                        </Border>
+                        <TextBlock x:Name="Issue" Text="{TemplateBinding IssueText}" FontSize="11.5" TextWrapping="Wrap"
+                                   TextAlignment="Center" Margin="0,4,0,0" Visibility="Collapsed"
+                                   Width="{Binding ActualWidth, ElementName=Bd}" />
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Hotkey" Value="{x:Null}">
+                            <Setter Property="Foreground" Value="{StaticResource TextSecondary}" />
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource InputBgHover}" />
+                        </Trigger>
+                        <Trigger Property="IssueLevel" Value="Warning">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Warn}" />
+                            <Setter TargetName="Issue" Property="Foreground" Value="{StaticResource Warn}" />
+                            <Setter TargetName="Issue" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="IssueLevel" Value="Error">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Bad}" />
+                            <Setter TargetName="Issue" Property="Foreground" Value="{StaticResource Bad}" />
+                            <Setter TargetName="Issue" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Accent}" />
+                            <Setter TargetName="Bd" Property="BorderThickness" Value="1.5" />
+                            <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

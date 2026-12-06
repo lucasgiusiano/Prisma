@@ -14,6 +14,18 @@ public sealed class HotkeyBox : TextBox
 
     public string? Hotkey { get => (string?)GetValue(HotkeyProperty); set => SetValue(HotkeyProperty, value); }
 
+    public static readonly DependencyProperty IssueLevelProperty = DependencyProperty.Register(
+        nameof(IssueLevel), typeof(HotkeyIssueLevel), typeof(HotkeyBox), new PropertyMetadata(HotkeyIssueLevel.None));
+    public static readonly DependencyProperty IssueTextProperty = DependencyProperty.Register(
+        nameof(IssueText), typeof(string), typeof(HotkeyBox), new PropertyMetadata(null));
+
+    /// <summary>Gravedad del conflicto del atajo actual (el template colorea según esto).</summary>
+    public HotkeyIssueLevel IssueLevel { get => (HotkeyIssueLevel)GetValue(IssueLevelProperty); private set => SetValue(IssueLevelProperty, value); }
+    /// <summary>Aviso corto que se muestra debajo de la caja.</summary>
+    public string? IssueText { get => (string?)GetValue(IssueTextProperty); private set => SetValue(IssueTextProperty, value); }
+
+    private const string Hint = "Hacé clic y apretá la combinación. Supr para borrar.";
+
     public HotkeyBox()
     {
         IsReadOnly = true;
@@ -21,17 +33,30 @@ public sealed class HotkeyBox : TextBox
         MinWidth = 150;
         TextAlignment = TextAlignment.Center;
         Cursor = Cursors.Hand;
-        ToolTip = "Hacé clic y apretá la combinación. Supr para borrar.";
+        ToolTip = Hint;
+        Loaded += (_, _) => { if (App.Services is { } s) s.Hotkeys.Changed += Refresh; Refresh(); };
+        Unloaded += (_, _) => { if (App.Services is { } s) s.Hotkeys.Changed -= Refresh; };
         Refresh();
     }
 
-    private void Refresh() => Text = string.IsNullOrWhiteSpace(Hotkey) ? "Sin atajo" : Hotkey;
+    private void Refresh()
+    {
+        Text = string.IsNullOrWhiteSpace(Hotkey) ? "Sin atajo" : Hotkey;
+        if (IsKeyboardFocused) return; // grabando: se evalúa al terminar
+
+        var issue = App.Services?.Hotkeys.Check(Hotkey) ?? HotkeyIssue.None;
+        IssueLevel = issue.Level;
+        IssueText = issue.Level == HotkeyIssueLevel.None ? null : issue.Short;
+        ToolTip = issue.Level == HotkeyIssueLevel.None ? Hint : issue.Detail + "\n\n" + Hint;
+    }
 
     protected override void OnGotKeyboardFocus(KeyboardFocusChangedEventArgs e)
     {
         base.OnGotKeyboardFocus(e);
         App.Services.Hotkeys.Clear(); // si no, la combinación ya registrada dispara su acción
         Text = "Apretá la combinación…";
+        IssueLevel = HotkeyIssueLevel.None;
+        IssueText = null;
     }
 
     protected override void OnLostKeyboardFocus(KeyboardFocusChangedEventArgs e)
