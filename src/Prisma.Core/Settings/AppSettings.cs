@@ -8,6 +8,7 @@ public sealed class AppSettings
     public ColorPickerSettings ColorPicker { get; set; } = new();
     public TextExtractorSettings TextExtractor { get; set; } = new();
     public AwakeSettings Awake { get; set; } = new();
+    public AudioSettings Audio { get; set; } = new();
     public DiagnosticsSettings Diagnostics { get; set; } = new();
 }
 

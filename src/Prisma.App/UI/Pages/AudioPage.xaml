@@ -1,0 +1,192 @@
+<UserControl x:Class="Prisma.App.UI.Pages.AudioPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Prisma.App.UI.Controls">
+    <UserControl.Resources>
+        <DataTemplate x:Key="DeviceRow">
+            <Border Style="{StaticResource CardBorder}" Padding="14,10">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,6,0"
+                              ToolTip="Incluir en la rotación" />
+
+                    <Grid Grid.Column="1" Width="32" Height="32" Margin="0,0,14,0" Opacity="{Binding IconOpacity}">
+                        <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="22" HorizontalAlignment="Center"
+                                   Visibility="{Binding HasSystemIcon, Converter={StaticResource InvBoolToVis}}" />
+                        <Image Source="{Binding SystemIcon}" Width="32" Height="32" RenderOptions.BitmapScalingMode="HighQuality"
+                               Visibility="{Binding HasSystemIcon, Converter={StaticResource BoolToVis}}" />
+                    </Grid>
+
+                    <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,12,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding Title}" FontSize="14" TextTrimming="CharacterEllipsis" />
+                            <Border Background="{StaticResource AccentSoft}" CornerRadius="4" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center"
+                                    Visibility="{Binding IsDefault, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="En uso" FontSize="11" Foreground="{StaticResource Accent}" />
+                            </Border>
+                        </StackPanel>
+                        <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                    </StackPanel>
+
+                    <!-- alias -->
+                    <Grid Grid.Column="3" Width="160" Margin="0,0,10,0" VerticalAlignment="Center">
+                        <TextBox Text="{Binding Alias, UpdateSourceTrigger=LostFocus}" VerticalAlignment="Center"
+                                 ToolTip="Alias: el nombre que se muestra en la notificación y en los menús." />
+                        <TextBlock Text="Alias" Foreground="{StaticResource TextTertiary}" IsHitTestVisible="False" Margin="11,0,0,0"
+                                   VerticalAlignment="Center" Visibility="{Binding HasAlias, Converter={StaticResource InvBoolToVis}}" />
+                    </Grid>
+
+                    <!-- atajo directo -->
+                    <c:HotkeyBox Grid.Column="4" Hotkey="{Binding Hotkey}" MinWidth="130" Margin="0,0,10,0" VerticalAlignment="Center"
+                                 Visibility="{Binding ShowHotkey, Converter={StaticResource BoolToVis}}" />
+
+                    <StackPanel Grid.Column="5" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Style="{StaticResource SubtleButton}" ToolTip="Subir en la rotación" Click="MoveUp_Click"
+                                IsEnabled="{Binding CanMoveUp}" Visibility="{Binding IsSelected, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE70E;" FontSize="13" />
+                        </Button>
+                        <Button Style="{StaticResource SubtleButton}" ToolTip="Bajar en la rotación" Click="MoveDown_Click"
+                                IsEnabled="{Binding CanMoveDown}" Visibility="{Binding IsSelected, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="13" />
+                        </Button>
+                        <Button Style="{StaticResource SubtleButton}" ToolTip="Usar ahora" Click="Use_Click">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE768;" FontSize="13" />
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <Style x:Key="GroupHeader" TargetType="TextBlock" BasedOn="{StaticResource Caption}">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{StaticResource Accent}" />
+            <Setter Property="Margin" Value="4,12,0,6" />
+        </Style>
+    </UserControl.Resources>
+
+    <StackPanel>
+        <TextBlock Text="Audio" Style="{StaticResource PageTitle}" />
+        <TextBlock Style="{StaticResource PageSubtitle}"
+                   Text="Reemplaza a SoundSwitch. Marcá los dispositivos entre los que querés rotar y cambiá el predeterminado con un atajo." />
+
+        <!-- reproducción / grabación -->
+        <Grid Margin="0,0,0,4">
+            <Border HorizontalAlignment="Left" Background="{StaticResource Card}" BorderBrush="{StaticResource Stroke}" BorderThickness="1" CornerRadius="8">
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton x:Name="PlaybackTab" Style="{StaticResource Segment}" GroupName="Flow" IsChecked="True" Checked="Flow_Checked">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE7F5;" FontSize="14" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" Margin="0,0,8,0" />
+                            <TextBlock Text="Reproducción" />
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton x:Name="RecordingTab" Style="{StaticResource Segment}" GroupName="Flow" Checked="Flow_Checked">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE720;" FontSize="14" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" Margin="0,0,8,0" />
+                            <TextBlock Text="Grabación" />
+                        </StackPanel>
+                    </RadioButton>
+                </StackPanel>
+            </Border>
+            <Button HorizontalAlignment="Right" VerticalAlignment="Center" Padding="12,5" Click="Refresh_Click">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE72C;" FontSize="13" Margin="0,0,8,0" />
+                    <TextBlock Text="Volver a detectar" />
+                </StackPanel>
+            </Button>
+        </Grid>
+
+        <!-- dispositivos -->
+        <TextBlock Text="Seleccionados" Style="{StaticResource GroupHeader}" />
+        <ItemsControl x:Name="SelectedList" ItemTemplate="{StaticResource DeviceRow}" />
+        <TextBlock x:Name="NoSelected" Style="{StaticResource Caption}" Margin="4,0,0,4"
+                   Text="Ninguno todavía. Marcá abajo los dispositivos entre los que querés cambiar con el atajo; el orden de esta lista es el de la rotación." />
+
+        <TextBlock x:Name="ConnectedHeader" Text="Conectados" Style="{StaticResource GroupHeader}" />
+        <ItemsControl x:Name="ConnectedList" ItemTemplate="{StaticResource DeviceRow}" />
+
+        <TextBlock x:Name="DisconnectedHeader" Text="Desconectados" Style="{StaticResource GroupHeader}" />
+        <ItemsControl x:Name="DisconnectedList" ItemTemplate="{StaticResource DeviceRow}" />
+
+        <!-- atajos (de la pestaña elegida) -->
+        <TextBlock x:Name="HotkeysHeader" Text="Atajos de reproducción" Style="{StaticResource Section}" />
+        <StackPanel x:Name="FlowPanel">
+            <c:SettingRow Icon="&#xE893;" Title="Siguiente dispositivo" Description="Pasa al siguiente dispositivo seleccionado y vuelve al primero después del último.">
+                <c:HotkeyBox Hotkey="{Binding NextHotkey}" />
+            </c:SettingRow>
+            <c:SettingRow Icon="&#xE892;" Title="Dispositivo anterior" Description="Recorre la rotación hacia atrás."
+                          Visibility="{Binding IsChecked, ElementName=PreviousSwitch, Converter={StaticResource BoolToVis}}">
+                <c:HotkeyBox Hotkey="{Binding PreviousHotkey}" />
+            </c:SettingRow>
+            <c:SettingRow x:Name="MuteRow" Icon="&#xE74F;" Title="Paso «Silencio» en la rotación"
+                          Description="Al final de la rotación, silencia el dispositivo actual. El siguiente atajo lo vuelve a activar y sigue con el primero.">
+                <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding MuteStep}" />
+            </c:SettingRow>
+        </StackPanel>
+
+        <!-- comportamiento -->
+        <TextBlock Text="Comportamiento" Style="{StaticResource Section}" />
+        <c:SettingRow Icon="&#xE717;" Title="Cambiar Predeterminado y Comunicaciones juntos"
+                      Description="Si está apagado, solo cambia el predeterminado y las apps de llamadas (Discord, Teams, Meet) siguen con el suyo.">
+            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding SwitchCommunications}" />
+        </c:SettingRow>
+        <c:SettingRow Icon="&#xE72A;" Title="Saltear dispositivos desconectados"
+                      Description="Si está apagado, también se cambia a los marcados que no están conectados (sirve para dejar la PC muda).">
+            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding SkipDisconnected}" />
+        </c:SettingRow>
+        <c:SettingRow Icon="&#xE892;" Title="Atajo de «anterior»" Description="Agrega un segundo atajo por pestaña para ir hacia atrás.">
+            <CheckBox x:Name="PreviousSwitch" Style="{StaticResource Switch}" IsChecked="{Binding EnablePrevious}" />
+        </c:SettingRow>
+        <c:SettingRow Icon="&#xE765;" Title="Atajos directos por dispositivo" Description="Un atajo propio en cada dispositivo para ir siempre a ese.">
+            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding EnableDirectHotkeys}" Click="Rebuild_Click" />
+        </c:SettingRow>
+        <c:SettingRow Icon="&#xE8AB;" Title="Cambiar automáticamente al conectar"
+                      Description="Cuando se conecta un dispositivo seleccionado (por ejemplo, al prender los auriculares), Prisma pasa a ese.">
+            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding AutoSwitchOnConnect}" />
+        </c:SettingRow>
+        <c:SettingRow Icon="&#xE767;" Title="Sonido de confirmación" Description="Un sonido corto al cambiar, para saber que funcionó sin mirar la pantalla.">
+            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding PlaySound}" />
+        </c:SettingRow>
+
+        <!-- bandeja -->
+        <TextBlock Text="Bandeja" Style="{StaticResource Section}" />
+        <c:SettingRow Icon="&#xE700;" Title="Dispositivos en el panel rápido y en el menú"
+                      Description="Clic izquierdo o derecho en el ícono de Prisma para elegir uno. Si no hay seleccionados, se muestran los conectados.">
+            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ShowInTray}" />
+        </c:SettingRow>
+        <c:SettingRow Icon="&#xE946;" Title="Dispositivo actual en el tooltip" Description="Al pasar el mouse por el ícono de Prisma.">
+            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ShowInTooltip}" />
+        </c:SettingRow>
+
+        <!-- notificación -->
+        <TextBlock Text="Notificación" Style="{StaticResource Section}" />
+        <c:SettingRow Icon="&#xEA8F;" Title="Notificación rápida al cambiar" Description="Muestra el dispositivo elegido con un ícono según su tipo.">
+            <StackPanel Orientation="Horizontal">
+                <Button Content="Probar" Padding="14,5" Margin="0,0,14,0" Click="TestToast_Click" />
+                <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ShowNotification}" />
+            </StackPanel>
+        </c:SettingRow>
+        <c:SettingRow Icon="&#xE8B9;" Title="Íconos" Description="Los de Prisma (Fluent, por tipo de dispositivo) o los mismos que muestra el panel de sonido de Windows.">
+            <ComboBox x:Name="IconStyleCombo" Width="200" DisplayMemberPath="Label" SelectedValuePath="Value"
+                      SelectedValue="{Binding IconStyle}" SelectionChanged="IconStyle_Changed" />
+        </c:SettingRow>
+        <c:SettingRow Icon="&#xE740;" Title="Posición" Description="En el monitor donde está el mouse.">
+            <ComboBox x:Name="PositionCombo" Width="200" DisplayMemberPath="Label" SelectedValuePath="Value"
+                      SelectedValue="{Binding NotificationPosition}" />
+        </c:SettingRow>
+        <c:SettingRow Icon="&#xE916;" Title="Duración">
+            <StackPanel Orientation="Horizontal">
+                <Slider Width="160" Minimum="500" Maximum="5000" SmallChange="100" LargeChange="500" TickFrequency="100" IsSnapToTickEnabled="True"
+                        Value="{Binding NotificationMs}" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding NotificationMs, StringFormat={}{0} ms}" Width="64" TextAlignment="Right" VerticalAlignment="Center" />
+            </StackPanel>
+        </c:SettingRow>
+    </StackPanel>
+</UserControl>

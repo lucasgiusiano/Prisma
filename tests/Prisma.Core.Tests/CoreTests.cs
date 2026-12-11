@@ -112,3 +112,77 @@ public class ColorAndScheduleTests
         Assert.Equal("Noche", BrightnessSchedule.ActiveAt(entries, new TimeOnly(21, 0))!.Preset);
     }
 }
+
+public class AudioRotationTests
+{
+    private static readonly string[] Three = ["a", "b", "c"];
+    private const string Mute = Prisma.Core.Audio.AudioRotation.MuteStepId;
+
+    private static string? Next(IReadOnlyList<string> list, string? current, int dir = 1, bool mute = false, params string[] unavailable) =>
+        Prisma.Core.Audio.AudioRotation.Next(list, current, dir, id => !unavailable.Contains(id), mute);
+
+    [Theory]
+    [InlineData("a", 1, "b")]
+    [InlineData("c", 1, "a")]
+    [InlineData("a", -1, "c")]
+    [InlineData("b", -1, "a")]
+    public void CyclesInBothDirections(string current, int dir, string expected) =>
+        Assert.Equal(expected, Next(Three, current, dir));
+
+    [Fact]
+    public void UnknownCurrent_GoesToFirstOrLast()
+    {
+        Assert.Equal("a", Next(Three, "zzz", 1));
+        Assert.Equal("c", Next(Three, null, -1));
+    }
+
+    [Fact]
+    public void SkipsUnavailable() => Assert.Equal("c", Next(Three, "a", 1, false, "b"));
+
+    [Fact]
+    public void UnavailableCurrent_AdvancesFromItsPosition() => Assert.Equal("c", Next(Three, "b", 1, false, "b"));
+
+    [Fact]
+    public void MuteStep_GoesLastAndWraps()
+    {
+        Assert.Equal(Mute, Next(Three, "c", 1, mute: true));
+        Assert.Equal("a", Next(Three, Mute, 1, mute: true));
+        Assert.Equal(Mute, Next(Three, "a", -1, mute: true));
+    }
+
+    [Fact]
+    public void SingleCandidate_ReturnsItself() => Assert.Equal("a", Next(["a"], "a"));
+
+    [Fact]
+    public void NothingAvailable_ReturnsNull() => Assert.Null(Next(Three, "a", 1, false, "a", "b", "c"));
+
+    [Fact]
+    public void IsCaseInsensitive() => Assert.Equal("b", Next(Three, "A"));
+}
+
+public class AudioSettingsTests
+{
+    [Fact]
+    public void Prune_KeepsOnlyUsefulEntries()
+    {
+        var s = new AudioSettings();
+        s.Playback.Rotation.Add("in-rotation");
+        s.GetOrAdd("in-rotation", Prisma.Core.Audio.AudioFlow.Playback, "A");
+        s.GetOrAdd("aliased", Prisma.Core.Audio.AudioFlow.Playback, "B").Alias = "Parlantes";
+        s.GetOrAdd("useless", Prisma.Core.Audio.AudioFlow.Recording, "C");
+        s.Prune();
+        Assert.Equal(["in-rotation", "aliased"], s.Devices.Select(d => d.Id));
+    }
+
+    [Fact]
+    public void RoundTripsThroughJson()
+    {
+        var app = new AppSettings();
+        app.Audio.NotificationPosition = OsdPosition.BottomRight;
+        app.Audio.Recording.MuteStep = true;
+        var back = JsonSerializer.Deserialize<AppSettings>(JsonStore.Serialize(app), JsonStore.Options)!;
+        Assert.Equal(OsdPosition.BottomRight, back.Audio.NotificationPosition);
+        Assert.True(back.Audio.Recording.MuteStep);
+        Assert.True(back.Audio.SwitchCommunications);
+    }
+}

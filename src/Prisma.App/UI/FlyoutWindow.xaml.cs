@@ -2,8 +2,10 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media.Animation;
+using Prisma.App.Audio;
 using Prisma.App.Interop;
 using Prisma.App.Services;
+using Prisma.Core.Audio;
 using Prisma.Core.Settings;
 
 namespace Prisma.App.UI;
@@ -50,9 +52,47 @@ public partial class FlyoutWindow : Window
         ColorTile.IsChecked = false;
         TextTile.IsChecked = false;
 
+        RefreshAudio();
+
         var issue = S.Taskbar.IsRunning ? S.Taskbar.Tap.ActiveIssue : null;
         IssueBanner.Visibility = issue is null ? Visibility.Collapsed : Visibility.Visible;
         IssueText.Text = "La barra no se está aplicando bien (posible cambio de Windows). Ver reporte.";
+    }
+
+    // ------------------------------------------------------------------ audio
+
+    private sealed record AudioChip(AudioFlow Flow, string? Id, string Label, string Glyph, bool IsCurrent, bool IsEnabled, string Tooltip);
+
+    private void RefreshAudio()
+    {
+        var a = S.Settings.App.Audio;
+        AudioPanel.Visibility = a.ShowInTray ? Visibility.Visible : Visibility.Collapsed;
+        if (!a.ShowInTray) return;
+        PlaybackChips.ItemsSource = Chips(AudioFlow.Playback);
+        RecordingChips.ItemsSource = Chips(AudioFlow.Recording);
+    }
+
+    private static List<AudioChip> Chips(AudioFlow flow)
+    {
+        var a = S.Settings.App.Audio;
+        var muted = S.Audio.IsMuteStepActive(flow);
+        var current = S.Audio.DefaultId(flow);
+        var chips = S.Audio.QuickList(flow).Select(d => new AudioChip(flow, d.Id, S.Audio.DisplayName(d), AudioIcons.Glyph(d, flow),
+            !muted && string.Equals(d.Id, current, StringComparison.OrdinalIgnoreCase),
+            d.IsActive || !a.SkipDisconnected,
+            d.IsActive ? d.Name : $"{d.Name} ({d.StateLabel.ToLowerInvariant()})")).ToList();
+        if (a.For(flow).MuteStep)
+            chips.Add(new AudioChip(flow, null, flow == AudioFlow.Playback ? "Silencio" : "Silenciado", AudioIcons.Glyph(null, flow), muted, true,
+                "Silenciar el dispositivo actual"));
+        return chips;
+    }
+
+    private void AudioChip_Click(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is not AudioChip chip) return;
+        if (chip.Id is null) S.Audio.Mute(chip.Flow, AudioSwitchSource.Flyout);
+        else S.Audio.SwitchTo(chip.Id, AudioSwitchSource.Flyout);
+        RefreshAudio();
     }
 
     private void ShowAt(int anchorX, int anchorY)

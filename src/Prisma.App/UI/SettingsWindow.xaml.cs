@@ -16,6 +16,7 @@ public partial class SettingsWindow : Window
         ["home"] = () => new HomePage(),
         ["taskbar"] = () => new TaskbarPage(),
         ["brightness"] = () => new BrightnessPage(),
+        ["audio"] = () => new AudioPage(),
         ["colorpicker"] = () => new ColorPickerPage(),
         ["text"] = () => new TextExtractorPage(),
         ["awake"] = () => new AwakePage(),

@@ -1,6 +1,6 @@
 <p align="center"><img src="assets/prisma-256.png" width="96" /></p>
 <h1 align="center">Prisma</h1>
-<p align="center">TranslucentTB + Twinkle Tray + Color Picker + Text Extractor en una sola app de bandeja para Windows 11.</p>
+<p align="center">TranslucentTB + Twinkle Tray + SoundSwitch + Color Picker + Text Extractor en una sola app de bandeja para Windows 11.</p>
 
 ## Qué hace
 
@@ -8,6 +8,7 @@
 |---|---|---|
 | **Barra de tareas** | TranslucentTB | Estados por monitor (escritorio, ventana visible, maximizada, Inicio, búsqueda, vista de tareas, ahorro de batería) con `SetWindowCompositionAttribute`. En Windows 11 un TAP nativo (`PrismaExplorerTap.dll`) oculta el fondo XAML de la barra. **Usa el mismo `settings.json` que TranslucentTB** (reglas por app incluidas). |
 | **Brillo** | Twinkle Tray | DDC/CI (`dxva2`) para monitores externos y WMI para la pantalla de notebook. Niveles guardados con atajo, programación por horario y un OSD al usar atajos. |
+| **Audio** | SoundSwitch | Atajo para rotar el dispositivo predeterminado de salida y de entrada entre los que marques (Core Audio + `IPolicyConfig`). Opcional: cambiar también Comunicaciones, saltear desconectados, paso "Silencio", atajo de anterior, atajos directos por dispositivo, cambio automático al conectar, alias, sonido de confirmación, selección desde la bandeja y notificación con íconos Fluent o de Windows. |
 | **Selector de color** | PowerToys Color Picker | Congela la pantalla, lupa con zoom (rueda), copia en HEX/RGB/HSL/HSV/CMYK/Float/Decimal/XAML, historial. |
 | **Extraer texto** | PowerToys Text Extractor | Selección rectangular + `Windows.Media.Ocr` (local). Shift al soltar = una sola línea. |
 | **Mantener despierto** | PowerToys Awake | `SetThreadExecutionState`, con duración y atajo. |
@@ -27,7 +28,7 @@ Requisitos: Windows 10/11 x64, **.NET 10 SDK**, **Visual Studio 2022** con "Desa
 
 La CI (`.github/workflows/build.yml`) hace lo mismo en `windows-latest`, corre los tests y sube el artefacto `Prisma-win-x64`. Con un tag `v*` crea un release con el zip.
 
-> Antes de usarla: cerrá TranslucentTB, Twinkle Tray y PowerToys (o desactivá Color Picker / Text Extractor), si no, los atajos y la barra se pisan.
+> Antes de usarla: cerrá TranslucentTB, Twinkle Tray, SoundSwitch y PowerToys (o desactivá Color Picker / Text Extractor), si no, los atajos y la barra se pisan.
 
 ## Estructura
 
@@ -37,6 +38,7 @@ src/Prisma.App/         App WPF (.NET 10)
   Interop/              P/Invoke, ventana host oculta, ícono de bandeja, atajos globales
   Taskbar/              TaskbarService (estados + acento), TapClient (inyección + salud), WindowTracker
   Brightness/           DDC/CI + WMI, nombres de monitores (QueryDisplayConfig)
+  Audio/                Core Audio (MMDevice, IPolicyConfig), rotación de dispositivos, íconos
   Capture/              Captura congelada + overlay por monitor (lupa / selección)
   Tools/                Color picker, OCR, mantener despierto
   UI/                   Ventana de configuración, panel rápido, OSD, tema

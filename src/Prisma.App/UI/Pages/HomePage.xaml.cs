@@ -13,8 +13,8 @@ public partial class HomePage : UserControl
     public HomePage()
     {
         InitializeComponent();
-        Loaded += (_, _) => { S.Taskbar.StateChanged += Refresh; Refresh(); };
-        Unloaded += (_, _) => S.Taskbar.StateChanged -= Refresh;
+        Loaded += (_, _) => { S.Taskbar.StateChanged += Refresh; S.Audio.DefaultChanged += Refresh; Refresh(); };
+        Unloaded += (_, _) => { S.Taskbar.StateChanged -= Refresh; S.Audio.DefaultChanged -= Refresh; };
     }
 
     private void Refresh()
@@ -36,6 +36,11 @@ public partial class HomePage : UserControl
 
         ColorText.Text = $"{S.Settings.App.ColorPicker.Hotkey}  ·  {S.ColorPicker.History.Count} en historial";
         OcrText.Text = $"{S.Settings.App.TextExtractor.Hotkey}  ·  Shift al soltar = una línea";
+
+        string Current(Prisma.Core.Audio.AudioFlow flow) =>
+            S.Audio.IsMuteStepActive(flow) ? "silenciado" : S.Audio.Default(flow) is { } d ? S.Audio.DisplayName(d) : "ninguno";
+        AudioText.Text = $"Salida: {Current(Prisma.Core.Audio.AudioFlow.Playback)}  ·  Entrada: {Current(Prisma.Core.Audio.AudioFlow.Recording)}";
+        AwakeText.Text = S.Awake.IsActive ? S.Awake.Describe() : "Apagado";
 
         IssueCard.Visibility = issue is null ? Visibility.Collapsed : Visibility.Visible;
         IssueText.Text = "La barra no se está aplicando como se espera (probablemente cambió algo en Windows). Se generó un reporte con el detalle.";

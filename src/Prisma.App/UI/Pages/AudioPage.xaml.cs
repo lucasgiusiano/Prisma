@@ -1,0 +1,221 @@
+using System.ComponentModel;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using Prisma.App.Audio;
+using Prisma.App.Services;
+using Prisma.Core.Audio;
+using Prisma.Core.Settings;
+
+namespace Prisma.App.UI.Pages;
+
+public partial class AudioPage : UserControl
+{
+    private static AppServices S => App.Services;
+    private static AudioSettings A => S.Settings.App.Audio;
+    private sealed record Option<T>(string Label, T Value);
+
+    private AudioFlow _flow = AudioFlow.Playback;
+    private bool _ready;
+
+    public AudioPage()
+    {
+        InitializeComponent();
+        DataContext = A;
+        IconStyleCombo.ItemsSource = new[]
+        {
+            new Option<OsdIconStyle>("Prisma (Fluent)", OsdIconStyle.Fluent),
+            new Option<OsdIconStyle>("Windows (panel de sonido)", OsdIconStyle.System),
+        };
+        PositionCombo.ItemsSource = new[]
+        {
+            new Option<OsdPosition>("Arriba al centro", OsdPosition.TopCenter),
+            new Option<OsdPosition>("Abajo al centro", OsdPosition.BottomCenter),
+            new Option<OsdPosition>("Arriba a la izquierda", OsdPosition.TopLeft),
+            new Option<OsdPosition>("Arriba a la derecha", OsdPosition.TopRight),
+            new Option<OsdPosition>("Abajo a la izquierda", OsdPosition.BottomLeft),
+            new Option<OsdPosition>("Abajo a la derecha", OsdPosition.BottomRight),
+        };
+
+        Loaded += (_, _) =>
+        {
+            S.Audio.DevicesChanged += Rebuild;
+            S.Audio.DefaultChanged += Rebuild;
+            _ready = true;
+            ApplyFlow();
+        };
+        Unloaded += (_, _) =>
+        {
+            S.Audio.DevicesChanged -= Rebuild;
+            S.Audio.DefaultChanged -= Rebuild;
+            A.Prune();
+        };
+    }
+
+    private void Flow_Checked(object sender, RoutedEventArgs e)
+    {
+        _flow = RecordingTab?.IsChecked == true ? AudioFlow.Recording : AudioFlow.Playback;
+        if (_ready) ApplyFlow();
+    }
+
+    private void ApplyFlow()
+    {
+        var playback = _flow == AudioFlow.Playback;
+        FlowPanel.DataContext = A.For(_flow);
+        HotkeysHeader.Text = playback ? "Atajos de reproducción" : "Atajos de grabación";
+        MuteRow.Title = playback ? "Paso «Silencio» en la rotación" : "Paso «Micrófono silenciado» en la rotación";
+        MuteRow.Icon = AudioIcons.Glyph(null, _flow);
+        Rebuild();
+    }
+
+    private void Rebuild()
+    {
+        var rotation = A.For(_flow).Rotation;
+        var devices = S.Audio.Devices.Where(d => d.Flow == _flow).ToList();
+
+        var selected = rotation
+            .Select(id => devices.FirstOrDefault(d => string.Equals(d.Id, id, StringComparison.OrdinalIgnoreCase)))
+            .OfType<AudioDevice>()
+            .Select((d, i) => new DeviceRow(d, this) { CanMoveUp = i > 0 })
+            .ToList();
+        if (selected.Count > 0) selected[^1].CanMoveDown = false;
+
+        var rest = devices.Where(d => !S.Audio.InRotation(_flow, d.Id)).ToList();
+        var connected = rest.Where(d => d.IsActive).Select(d => new DeviceRow(d, this)).ToList();
+        var disconnected = rest.Where(d => !d.IsActive).Select(d => new DeviceRow(d, this)).ToList();
+
+        SelectedList.ItemsSource = selected;
+        ConnectedList.ItemsSource = connected;
+        DisconnectedList.ItemsSource = disconnected;
+        NoSelected.Visibility = selected.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        ConnectedHeader.Visibility = connected.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        DisconnectedHeader.Visibility = disconnected.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    // ------------------------------------------------------------------ acciones
+
+    private void Refresh_Click(object sender, RoutedEventArgs e) => S.Audio.Refresh();
+
+    private void Rebuild_Click(object sender, RoutedEventArgs e) => Rebuild();
+
+    private void IconStyle_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_ready) Dispatcher.BeginInvoke(Rebuild); // después de que el binding actualice IconStyle
+    }
+
+    private void MoveUp_Click(object sender, RoutedEventArgs e) => Move(sender, -1);
+    private void MoveDown_Click(object sender, RoutedEventArgs e) => Move(sender, +1);
+
+    private void Move(object sender, int delta)
+    {
+        if (((FrameworkElement)sender).DataContext is not DeviceRow row) return;
+        var rotation = A.For(_flow).Rotation;
+        var i = rotation.FindIndex(id => string.Equals(id, row.Id, StringComparison.OrdinalIgnoreCase));
+        var j = i + delta;
+        if (i < 0 || j < 0 || j >= rotation.Count) return;
+        (rotation[i], rotation[j]) = (rotation[j], rotation[i]);
+        Rebuild();
+    }
+
+    private void Use_Click(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is DeviceRow row) S.Audio.SwitchTo(row.Id, AudioSwitchSource.Settings);
+    }
+
+    private void TestToast_Click(object sender, RoutedEventArgs e)
+    {
+        var device = S.Audio.Default(_flow);
+        S.DeviceToast.Show(new AudioSwitchInfo(_flow, device, AudioSwitchSource.Settings),
+            device is null ? "" : S.Audio.DisplayName(device), A);
+    }
+
+    internal void SetSelected(DeviceRow row, bool selected)
+    {
+        var rotation = A.For(_flow).Rotation;
+        rotation.RemoveAll(id => string.Equals(id, row.Id, StringComparison.OrdinalIgnoreCase));
+        if (selected)
+        {
+            rotation.Add(row.Id);
+            A.GetOrAdd(row.Id, _flow, row.Device.Name);
+        }
+        // Después del clic: reconstruir la lista dentro del handler del CheckBox lo rompe.
+        Dispatcher.BeginInvoke(Rebuild);
+    }
+
+    // ------------------------------------------------------------------ fila
+
+    internal sealed class DeviceRow : INotifyPropertyChanged
+    {
+        private readonly AudioPage _page;
+
+        public DeviceRow(AudioDevice device, AudioPage page)
+        {
+            Device = device;
+            _page = page;
+            IsDefault = string.Equals(S.Audio.DefaultId(device.Flow), device.Id, StringComparison.OrdinalIgnoreCase) &&
+                        !S.Audio.IsMuteStepActive(device.Flow);
+            SystemIcon = A.IconStyle == OsdIconStyle.System ? AudioIcons.SystemIcon(device, 32) : null;
+        }
+
+        public AudioDevice Device { get; }
+        public string Id => Device.Id;
+        public string Glyph => AudioIcons.Glyph(Device, Device.Flow);
+        public ImageSource? SystemIcon { get; }
+        public bool HasSystemIcon => SystemIcon is not null;
+        public double IconOpacity => Device.IsActive ? 1 : 0.5;
+        public bool IsDefault { get; }
+        public bool CanMoveUp { get; set; }
+        public bool CanMoveDown { get; set; } = true;
+        public bool ShowHotkey => A.EnableDirectHotkeys;
+
+        private AudioDeviceEntry? Entry => A.Find(Device.Id);
+
+        public string Title => Entry?.Alias is { Length: > 0 } alias ? alias : Device.Name;
+
+        public string Subtitle
+        {
+            get
+            {
+                var parts = new List<string>();
+                if (Entry?.Alias is { Length: > 0 }) parts.Add(Device.Name);
+                if (!Device.IsMissing) parts.Add(AudioIcons.Kind(Device));
+                if (!Device.IsActive) parts.Add(Device.StateLabel);
+                return string.Join(" · ", parts);
+            }
+        }
+
+        public bool IsSelected
+        {
+            get => S.Audio.InRotation(Device.Flow, Device.Id);
+            set => _page.SetSelected(this, value);
+        }
+
+        public string? Alias
+        {
+            get => Entry?.Alias;
+            set
+            {
+                var v = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+                if (v == Entry?.Alias) return;
+                A.GetOrAdd(Device.Id, Device.Flow, Device.Name).Alias = v;
+                Raise(nameof(Alias)); Raise(nameof(HasAlias)); Raise(nameof(Title)); Raise(nameof(Subtitle));
+            }
+        }
+
+        public bool HasAlias => !string.IsNullOrEmpty(Entry?.Alias);
+
+        public string? Hotkey
+        {
+            get => Entry?.Hotkey;
+            set
+            {
+                if (value == Entry?.Hotkey) return;
+                A.GetOrAdd(Device.Id, Device.Flow, Device.Name).Hotkey = value;
+                Raise(nameof(Hotkey));
+            }
+        }
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+        private void Raise(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+    }
+}

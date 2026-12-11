@@ -1,0 +1,99 @@
+using Prisma.Core.Audio;
+
+namespace Prisma.Core.Settings;
+
+public enum OsdIconStyle
+{
+    /// <summary>Íconos Segoe Fluent según el tipo de dispositivo (consistente con Prisma).</summary>
+    Fluent,
+    /// <summary>El ícono que muestra el panel de sonido de Windows (como SoundSwitch).</summary>
+    System,
+}
+
+public enum OsdPosition
+{
+    TopCenter,
+    BottomCenter,
+    TopLeft,
+    TopRight,
+    BottomLeft,
+    BottomRight,
+}
+
+/// <summary>Reemplazo de SoundSwitch: rotar el dispositivo predeterminado con atajos.</summary>
+public sealed class AudioSettings
+{
+    public AudioFlowSettings Playback { get; set; } = new();
+    public AudioFlowSettings Recording { get; set; } = new();
+
+    /// <summary>Cambiar también el dispositivo de comunicaciones (no solo el predeterminado).</summary>
+    public bool SwitchCommunications { get; set; } = true;
+    /// <summary>Saltear en la rotación los dispositivos marcados que no están conectados.</summary>
+    public bool SkipDisconnected { get; set; }
+    /// <summary>Habilita los atajos de "anterior".</summary>
+    public bool EnablePrevious { get; set; }
+    /// <summary>Habilita los atajos directos por dispositivo.</summary>
+    public bool EnableDirectHotkeys { get; set; }
+    /// <summary>Al conectarse un dispositivo marcado, pasar automáticamente a ese.</summary>
+    public bool AutoSwitchOnConnect { get; set; }
+    /// <summary>Reproducir un sonido corto al cambiar.</summary>
+    public bool PlaySound { get; set; }
+    /// <summary>Dispositivos en el panel rápido y en el menú de la bandeja.</summary>
+    public bool ShowInTray { get; set; } = true;
+    /// <summary>Dispositivos actuales en el tooltip del ícono.</summary>
+    public bool ShowInTooltip { get; set; } = true;
+
+    public bool ShowNotification { get; set; } = true;
+    /// <summary>Íconos de la notificación y de las listas de dispositivos.</summary>
+    public OsdIconStyle IconStyle { get; set; } = OsdIconStyle.Fluent;
+    public OsdPosition NotificationPosition { get; set; } = OsdPosition.TopCenter;
+    public int NotificationMs { get; set; } = 1500;
+
+    /// <summary>Datos por dispositivo (alias, atajo directo, último nombre conocido).</summary>
+    public List<AudioDeviceEntry> Devices { get; set; } = new();
+
+    public AudioFlowSettings For(AudioFlow flow) => flow == AudioFlow.Recording ? Recording : Playback;
+
+    public AudioDeviceEntry? Find(string id) =>
+        Devices.FirstOrDefault(d => string.Equals(d.Id, id, StringComparison.OrdinalIgnoreCase));
+
+    public AudioDeviceEntry GetOrAdd(string id, AudioFlow flow, string name)
+    {
+        var entry = Find(id);
+        if (entry is null)
+        {
+            entry = new AudioDeviceEntry { Id = id, Flow = flow, Name = name };
+            Devices.Add(entry);
+        }
+        else if (!string.IsNullOrWhiteSpace(name))
+        {
+            entry.Name = name;
+        }
+        return entry;
+    }
+
+    /// <summary>Quita entradas que ya no aportan nada (sin alias, sin atajo y fuera de la rotación).</summary>
+    public void Prune() =>
+        Devices.RemoveAll(d => string.IsNullOrWhiteSpace(d.Alias) && string.IsNullOrWhiteSpace(d.Hotkey) &&
+                               !For(d.Flow).Rotation.Contains(d.Id, StringComparer.OrdinalIgnoreCase));
+}
+
+public sealed class AudioFlowSettings
+{
+    public string? NextHotkey { get; set; }
+    public string? PreviousHotkey { get; set; }
+    /// <summary>Agregar el paso "Silencio" al final de la rotación.</summary>
+    public bool MuteStep { get; set; }
+    /// <summary>Ids de los dispositivos marcados, en el orden de la rotación.</summary>
+    public List<string> Rotation { get; set; } = new();
+}
+
+public sealed class AudioDeviceEntry
+{
+    public string Id { get; set; } = "";
+    public AudioFlow Flow { get; set; }
+    /// <summary>Último nombre conocido (para mostrarlo aunque Windows ya no lo liste).</summary>
+    public string Name { get; set; } = "";
+    public string? Alias { get; set; }
+    public string? Hotkey { get; set; }
+}

@@ -1,9 +1,11 @@
 using System.Windows;
+using Prisma.App.Audio;
 using Prisma.App.Brightness;
 using Prisma.App.Interop;
 using Prisma.App.Taskbar;
 using Prisma.App.Tools;
 using Prisma.App.UI;
+using Prisma.Core.Audio;
 using Prisma.Core.Diagnostics;
 
 namespace Prisma.App.Services;
@@ -21,10 +23,12 @@ public sealed class AppServices : IDisposable
     public ColorPickerService ColorPicker { get; }
     public TextExtractorService TextExtractor { get; }
     public AwakeService Awake { get; }
+    public AudioService Audio { get; }
 
     private FlyoutWindow? _flyout;
     private SettingsWindow? _settingsWindow;
     private OsdWindow? _osd;
+    private DeviceToastWindow? _deviceToast;
     private string _notifiedConflicts = "";
 
     public AppServices()
@@ -39,9 +43,11 @@ public sealed class AppServices : IDisposable
         ColorPicker = new ColorPickerService(Settings.App.ColorPicker);
         TextExtractor = new TextExtractorService(Settings.App.TextExtractor);
         Awake = new AwakeService(Settings.App.Awake);
+        Audio = new AudioService(Settings.App.Audio);
     }
 
     public OsdWindow Osd => _osd ??= new OsdWindow();
+    public DeviceToastWindow DeviceToast => _deviceToast ??= new DeviceToastWindow();
 
     public async Task StartAsync()
     {
@@ -63,6 +69,10 @@ public sealed class AppServices : IDisposable
         Brightness.HotkeyChanged += (v, label) => Osd.ShowLevel("", label, v);
         Awake.Changed += UpdateTooltip;
         Taskbar.StateChanged += UpdateTooltip;
+        Audio.Switched += OnAudioSwitched;
+        Audio.Failed += msg => Osd.ShowMessage("\uE7BA", msg);
+        Audio.DefaultChanged += UpdateTooltip;
+        Audio.Start();
 
         RegisterHotkeys();
         AutoStart.Apply(Settings.App.General.StartWithWindows);
@@ -95,6 +105,24 @@ public sealed class AppServices : IDisposable
             Hotkeys.Register($"Preset {p.Name}", p.Hotkey, () => Brightness.ApplyPreset(p, fromHotkey: true));
         }
 
+        var a = s.Audio;
+        Hotkeys.Register("Siguiente salida de audio", a.Playback.NextHotkey, () => Audio.Cycle(AudioFlow.Playback, +1));
+        Hotkeys.Register("Siguiente entrada de audio", a.Recording.NextHotkey, () => Audio.Cycle(AudioFlow.Recording, +1));
+        if (a.EnablePrevious)
+        {
+            Hotkeys.Register("Salida de audio anterior", a.Playback.PreviousHotkey, () => Audio.Cycle(AudioFlow.Playback, -1));
+            Hotkeys.Register("Entrada de audio anterior", a.Recording.PreviousHotkey, () => Audio.Cycle(AudioFlow.Recording, -1));
+        }
+        if (a.EnableDirectHotkeys)
+        {
+            foreach (var entry in a.Devices.Where(d => !string.IsNullOrWhiteSpace(d.Hotkey)))
+            {
+                var id = entry.Id;
+                Hotkeys.Register($"Audio: {(string.IsNullOrWhiteSpace(entry.Alias) ? entry.Name : entry.Alias)}", entry.Hotkey,
+                    () => Audio.SwitchTo(id, AudioSwitchSource.Hotkey));
+            }
+        }
+
         Hotkeys.NotifyChanged();
 
         var conflicts = string.Join(", ", Hotkeys.Conflicts);
@@ -109,6 +137,17 @@ public sealed class AppServices : IDisposable
     {
         RegisterHotkeys();
         AutoStart.Apply(Settings.App.General.StartWithWindows);
+        UpdateTooltip();
+    }
+
+    // ------------------------------------------------------------------ audio
+
+    private void OnAudioSwitched(AudioSwitchInfo info)
+    {
+        var a = Settings.App.Audio;
+        // Desde el flyout o la configuración el cambio ya se ve en pantalla.
+        if (!a.ShowNotification || info.Source is AudioSwitchSource.Flyout or AudioSwitchSource.Settings) return;
+        DeviceToast.Show(info, info.Device is null ? "" : Audio.DisplayName(info.Device), a);
     }
 
     // ------------------------------------------------------------------ tray
@@ -139,11 +178,41 @@ public sealed class AppServices : IDisposable
     private void ShowContextMenu(int x, int y)
     {
         const int Open = 1, Color = 2, Text = 3, Bar = 4, Awake_ = 5, Exit = 9;
+        const int AudioBase = 1000, MuteOut = 1998, MuteIn = 1999;
         var menu = Native.CreatePopupMenu();
+        var audioItems = new List<string>();
         try
         {
             Native.AppendMenu(menu, Native.MF_STRING, (UIntPtr)Open, "Abrir Prisma");
             Native.AppendMenu(menu, Native.MF_SEPARATOR, UIntPtr.Zero, null);
+            if (Settings.App.Audio.ShowInTray)
+            {
+                foreach (var (flow, label, muteId) in new[] { (AudioFlow.Playback, "Salida de audio", MuteOut), (AudioFlow.Recording, "Entrada de audio", MuteIn) })
+                {
+                    var sub = Native.CreatePopupMenu();
+                    var current = Audio.DefaultId(flow);
+                    var muted = Audio.IsMuteStepActive(flow);
+                    var before = audioItems.Count;
+                    foreach (var d in Audio.QuickList(flow))
+                    {
+                        var check = !muted && string.Equals(d.Id, current, StringComparison.OrdinalIgnoreCase) ? Native.MF_CHECKED : 0;
+                        var gray = Settings.App.Audio.SkipDisconnected && !d.IsActive ? Native.MF_GRAYED : 0;
+                        Native.AppendMenu(sub, Native.MF_STRING | check | gray, (UIntPtr)(AudioBase + audioItems.Count),
+                            Audio.DisplayName(d) + (d.IsActive ? "" : $"  ({d.StateLabel.ToLowerInvariant()})"));
+                        audioItems.Add(d.Id);
+                    }
+                    if (Settings.App.Audio.For(flow).MuteStep)
+                    {
+                        Native.AppendMenu(sub, Native.MF_SEPARATOR, UIntPtr.Zero, null);
+                        Native.AppendMenu(sub, Native.MF_STRING | (muted ? Native.MF_CHECKED : 0), (UIntPtr)muteId,
+                            flow == AudioFlow.Playback ? "Silencio" : "Micrófono silenciado");
+                    }
+                    if (audioItems.Count == before && !Settings.App.Audio.For(flow).MuteStep)
+                        Native.AppendMenu(sub, Native.MF_STRING | Native.MF_GRAYED, UIntPtr.Zero, "Sin dispositivos");
+                    Native.AppendMenu(menu, Native.MF_POPUP, (UIntPtr)(ulong)sub, label);
+                }
+                Native.AppendMenu(menu, Native.MF_SEPARATOR, UIntPtr.Zero, null);
+            }
             Native.AppendMenu(menu, Native.MF_STRING, (UIntPtr)Color, "Selector de color\t" + Settings.App.ColorPicker.Hotkey);
             Native.AppendMenu(menu, Native.MF_STRING, (UIntPtr)Text, "Extraer texto\t" + Settings.App.TextExtractor.Hotkey);
             Native.AppendMenu(menu, Native.MF_SEPARATOR, UIntPtr.Zero, null);
@@ -164,6 +233,11 @@ public sealed class AppServices : IDisposable
                 case Bar: Taskbar.SetEnabled(!Taskbar.IsRunning); break;
                 case Awake_: Awake.Toggle(); break;
                 case Exit: Application.Current.Shutdown(); break;
+                case MuteOut: Audio.Mute(AudioFlow.Playback, AudioSwitchSource.Tray); break;
+                case MuteIn: Audio.Mute(AudioFlow.Recording, AudioSwitchSource.Tray); break;
+                case >= AudioBase when cmd - AudioBase < audioItems.Count:
+                    Audio.SwitchTo(audioItems[cmd - AudioBase], AudioSwitchSource.Tray);
+                    break;
             }
         }
         finally { Native.DestroyMenu(menu); }
@@ -174,7 +248,18 @@ public sealed class AppServices : IDisposable
         var parts = new List<string> { "Prisma" };
         if (Taskbar.IsRunning && Taskbar.Tap.ActiveIssue is not null) parts.Add("⚠ barra: revisar reporte");
         if (Awake.IsActive) parts.Add("despierto " + Awake.Describe().ToLowerInvariant());
-        Tray.SetTooltip(string.Join(" · ", parts));
+        var text = string.Join(" · ", parts);
+
+        if (Settings.App.Audio.ShowInTooltip)
+        {
+            string Line(AudioFlow flow, string label) =>
+                Audio.IsMuteStepActive(flow) ? $"{label}: silenciado"
+                : Audio.Default(flow) is { } d ? $"{label}: {Audio.DisplayName(d)}" : "";
+            var lines = new[] { Line(AudioFlow.Playback, "Salida"), Line(AudioFlow.Recording, "Entrada") }.Where(l => l.Length > 0);
+            foreach (var line in lines)
+                text += "\n" + (line.Length > 60 ? line[..59] + "…" : line);
+        }
+        Tray.SetTooltip(text);
     }
 
     // ------------------------------------------------------------------ ventanas / avisos
@@ -222,6 +307,7 @@ public sealed class AppServices : IDisposable
         Taskbar.Dispose();
         Brightness.Dispose();
         Awake.Dispose();
+        Audio.Dispose();
         Tray.Dispose();
         Settings.Dispose();
         Host.Dispose();

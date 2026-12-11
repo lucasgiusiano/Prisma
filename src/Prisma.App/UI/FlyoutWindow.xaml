@@ -76,6 +76,32 @@
                 </ItemsControl>
             </StackPanel>
 
+            <!-- audio -->
+            <StackPanel x:Name="AudioPanel" Margin="16,2,16,0">
+                <Border Height="1" Background="{StaticResource Stroke}" Margin="-16,0,-16,10" />
+                <TextBlock Text="Salida de audio" Style="{StaticResource Caption}" Margin="0,0,0,6" />
+                <ItemsControl x:Name="PlaybackChips">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <ToggleButton Style="{StaticResource ChipToggle}" IsChecked="{Binding IsCurrent, Mode=OneWay}" IsEnabled="{Binding IsEnabled}"
+                                          ToolTip="{Binding Tooltip}" Click="AudioChip_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="12" Margin="0,0,6,0"
+                                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" />
+                                    <TextBlock Text="{Binding Label}" MaxWidth="200" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </ToggleButton>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="Entrada de audio" Style="{StaticResource Caption}" Margin="0,4,0,6" />
+                <ItemsControl x:Name="RecordingChips" ItemTemplate="{Binding ItemTemplate, ElementName=PlaybackChips}"
+                              ItemsPanel="{Binding ItemsPanel, ElementName=PlaybackChips}" />
+            </StackPanel>
+
             <Border Height="1" Background="{StaticResource Stroke}" Margin="0,6,0,6" />
 
             <!-- acciones -->

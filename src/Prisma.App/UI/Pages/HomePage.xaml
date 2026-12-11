@@ -20,7 +20,7 @@
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                     <TextBlock Text="Prisma" Style="{StaticResource PageTitle}" FontSize="32" />
                     <TextBlock Style="{StaticResource Caption}" FontSize="13.5"
-                               Text="Barra de tareas, brillo, selector de color y extractor de texto en una sola app liviana." />
+                               Text="Barra de tareas, brillo, audio, selector de color y extractor de texto en una sola app liviana." />
                 </StackPanel>
             </Grid>
         </Border>
@@ -62,6 +62,24 @@
                         <TextBlock Text="Extraer texto" FontWeight="SemiBold" />
                     </StackPanel>
                     <TextBlock x:Name="OcrText" Style="{StaticResource Caption}" Margin="0,8,0,0" />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource CardBorder}" Margin="0,0,4,8" Cursor="Hand" MouseLeftButtonUp="Go" Tag="audio">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE767;" Margin="0,0,10,0" />
+                        <TextBlock Text="Audio" FontWeight="SemiBold" />
+                    </StackPanel>
+                    <TextBlock x:Name="AudioText" Style="{StaticResource Caption}" Margin="0,8,0,0" />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource CardBorder}" Margin="4,0,0,8" Cursor="Hand" MouseLeftButtonUp="Go" Tag="awake">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE945;" Margin="0,0,10,0" />
+                        <TextBlock Text="Mantener despierto" FontWeight="SemiBold" />
+                    </StackPanel>
+                    <TextBlock x:Name="AwakeText" Style="{StaticResource Caption}" Margin="0,8,0,0" />
                 </StackPanel>
             </Border>
         </UniformGrid>
