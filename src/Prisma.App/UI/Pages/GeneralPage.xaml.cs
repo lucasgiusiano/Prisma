@@ -11,6 +11,11 @@ public partial class GeneralPage : UserControl
     public GeneralPage()
     {
         InitializeComponent();
+        LayoutCombo.ItemsSource = new[]
+        {
+            new { Label = "Todo junto", Value = Prisma.Core.Settings.FlyoutLayout.Combined },
+            new { Label = "Con pestañas", Value = Prisma.Core.Settings.FlyoutLayout.Tabs },
+        };
         DataContext = S.Settings.App;
         AboutText.Text = $"Prisma {AppEnvironment.AppVersion} · {AppEnvironment.WindowsDisplay}";
         ConflictCard.Visibility = S.Hotkeys.Conflicts.Count > 0 ? Visibility.Visible : Visibility.Collapsed;

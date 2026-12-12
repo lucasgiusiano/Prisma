@@ -131,6 +131,140 @@ public static class CoreAudio
         [PreserveSig] int GetMute(out int mute);
     }
 
+    // ------------------------------------------------------------------ sesiones por app (mezclador)
+
+    public static readonly Guid IID_IAudioSessionManager2 = new("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F");
+    public static readonly Guid IID_IAudioMeterInformation = new("C02216F6-8C67-4B5B-9D00-D008E73E0064");
+
+    public enum AudioSessionState { Inactive = 0, Active = 1, Expired = 2 }
+
+    [ComImport, Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    public interface IAudioSessionManager2
+    {
+        [PreserveSig] int GetAudioSessionControl(IntPtr sessionGuid, uint flags, out IntPtr control);
+        [PreserveSig] int GetSimpleAudioVolume(IntPtr sessionGuid, uint flags, out IntPtr volume);
+        [PreserveSig] int GetSessionEnumerator(out IAudioSessionEnumerator enumerator);
+        [PreserveSig] int RegisterSessionNotification(IntPtr notification);
+        [PreserveSig] int UnregisterSessionNotification(IntPtr notification);
+        [PreserveSig] int RegisterDuckNotification([MarshalAs(UnmanagedType.LPWStr)] string sessionId, IntPtr notification);
+        [PreserveSig] int UnregisterDuckNotification(IntPtr notification);
+    }
+
+    [ComImport, Guid("E2F5BB11-0570-40CA-ACDD-3AA01277DEE8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    public interface IAudioSessionEnumerator
+    {
+        [PreserveSig] int GetCount(out int count);
+        [PreserveSig] int GetSession(int index, out IAudioSessionControl2 session);
+    }
+
+    /// <summary>IAudioSessionControl + IAudioSessionControl2 en una sola vtable.</summary>
+    [ComImport, Guid("bfb7ff88-7239-4fc9-8fa2-07c950be9c6d"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    public interface IAudioSessionControl2
+    {
+        [PreserveSig] int GetState(out AudioSessionState state);
+        [PreserveSig] int GetDisplayName([MarshalAs(UnmanagedType.LPWStr)] out string name);
+        [PreserveSig] int SetDisplayName([MarshalAs(UnmanagedType.LPWStr)] string name, IntPtr context);
+        [PreserveSig] int GetIconPath([MarshalAs(UnmanagedType.LPWStr)] out string path);
+        [PreserveSig] int SetIconPath([MarshalAs(UnmanagedType.LPWStr)] string path, IntPtr context);
+        [PreserveSig] int GetGroupingParam(out Guid grouping);
+        [PreserveSig] int SetGroupingParam(ref Guid grouping, IntPtr context);
+        [PreserveSig] int RegisterAudioSessionNotification(IntPtr events);
+        [PreserveSig] int UnregisterAudioSessionNotification(IntPtr events);
+        [PreserveSig] int GetSessionIdentifier([MarshalAs(UnmanagedType.LPWStr)] out string id);
+        [PreserveSig] int GetSessionInstanceIdentifier([MarshalAs(UnmanagedType.LPWStr)] out string id);
+        [PreserveSig] int GetProcessId(out uint pid);
+        /// <summary>S_OK (0) si es la sesión "Sonidos del sistema", S_FALSE (1) si no.</summary>
+        [PreserveSig] int IsSystemSoundsSession();
+        [PreserveSig] int SetDuckingPreference(int optOut);
+    }
+
+    [ComImport, Guid("87CE5498-68D6-44E5-9215-6DA47EF883D8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    public interface ISimpleAudioVolume
+    {
+        [PreserveSig] int SetMasterVolume(float level, IntPtr context);
+        [PreserveSig] int GetMasterVolume(out float level);
+        [PreserveSig] int SetMute(int mute, IntPtr context);
+        [PreserveSig] int GetMute(out int mute);
+    }
+
+    [ComImport, Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    public interface IAudioMeterInformation
+    {
+        [PreserveSig] int GetPeakValue(out float peak);
+    }
+
+    // ------------------------------------------------------------------ dispositivo por app (no documentada, la que usa EarTrumpet)
+
+    /// <summary>
+    /// Windows.Media.Internal.AudioPolicyConfig: lo que usa Configuración › Sonido › "Volumen y dispositivos de las apps".
+    /// Deriva de IInspectable (3 métodos) y solo se usan los últimos tres; el resto se declara para respetar la vtable.
+    /// </summary>
+    [ComImport, Guid("ab3d4648-e242-459f-b02f-541c70306324"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    public interface IAudioPolicyConfigFactory
+    {
+        [PreserveSig] int GetIids(out int count, out IntPtr iids);
+        [PreserveSig] int GetRuntimeClassName(out IntPtr name);
+        [PreserveSig] int GetTrustLevel(out int level);
+        [PreserveSig] int add_CtxVolumeChange();
+        [PreserveSig] int remove_CtxVolumeChanged();
+        [PreserveSig] int add_RingerVibrateStateChanged();
+        [PreserveSig] int remove_RingerVibrateStateChange();
+        [PreserveSig] int SetVolumeGroupGainForId();
+        [PreserveSig] int GetVolumeGroupGainForId();
+        [PreserveSig] int GetActiveVolumeGroupForEndpointId();
+        [PreserveSig] int GetVolumeGroupsForEndpoint();
+        [PreserveSig] int GetCurrentVolumeContext();
+        [PreserveSig] int SetVolumeGroupMuteForId();
+        [PreserveSig] int GetVolumeGroupMuteForId();
+        [PreserveSig] int SetRingerVibrateState();
+        [PreserveSig] int GetRingerVibrateState();
+        [PreserveSig] int SetPreferredChatApplication();
+        [PreserveSig] int ResetPreferredChatApplication();
+        [PreserveSig] int GetPreferredChatApplication();
+        [PreserveSig] int GetCurrentChatApplications();
+        [PreserveSig] int add_ChatContextChanged();
+        [PreserveSig] int remove_ChatContextChanged();
+        [PreserveSig] int SetPersistedDefaultAudioEndpoint(uint processId, int flow, ERole role, IntPtr deviceId);
+        [PreserveSig] int GetPersistedDefaultAudioEndpoint(uint processId, int flow, ERole role, out IntPtr deviceId);
+        [PreserveSig] int ClearAllPersistedApplicationDefaultEndpoints();
+    }
+
+    /// <summary>Misma interfaz en Windows 10 anterior a la build 21390 (otro IID, misma vtable).</summary>
+    [ComImport, Guid("2a59116d-6c4f-45e0-a74f-707e3fef9258"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    public interface IAudioPolicyConfigFactoryLegacy
+    {
+        [PreserveSig] int GetIids(out int count, out IntPtr iids);
+        [PreserveSig] int GetRuntimeClassName(out IntPtr name);
+        [PreserveSig] int GetTrustLevel(out int level);
+        [PreserveSig] int add_CtxVolumeChange();
+        [PreserveSig] int remove_CtxVolumeChanged();
+        [PreserveSig] int add_RingerVibrateStateChanged();
+        [PreserveSig] int remove_RingerVibrateStateChange();
+        [PreserveSig] int SetVolumeGroupGainForId();
+        [PreserveSig] int GetVolumeGroupGainForId();
+        [PreserveSig] int GetActiveVolumeGroupForEndpointId();
+        [PreserveSig] int GetVolumeGroupsForEndpoint();
+        [PreserveSig] int GetCurrentVolumeContext();
+        [PreserveSig] int SetVolumeGroupMuteForId();
+        [PreserveSig] int GetVolumeGroupMuteForId();
+        [PreserveSig] int SetRingerVibrateState();
+        [PreserveSig] int GetRingerVibrateState();
+        [PreserveSig] int SetPreferredChatApplication();
+        [PreserveSig] int ResetPreferredChatApplication();
+        [PreserveSig] int GetPreferredChatApplication();
+        [PreserveSig] int GetCurrentChatApplications();
+        [PreserveSig] int add_ChatContextChanged();
+        [PreserveSig] int remove_ChatContextChanged();
+        [PreserveSig] int SetPersistedDefaultAudioEndpoint(uint processId, int flow, ERole role, IntPtr deviceId);
+        [PreserveSig] int GetPersistedDefaultAudioEndpoint(uint processId, int flow, ERole role, out IntPtr deviceId);
+        [PreserveSig] int ClearAllPersistedApplicationDefaultEndpoints();
+    }
+
+    [DllImport("combase.dll", CharSet = CharSet.Unicode)] public static extern int WindowsCreateString(string source, int length, out IntPtr hstring);
+    [DllImport("combase.dll")] public static extern int WindowsDeleteString(IntPtr hstring);
+    [DllImport("combase.dll")] public static extern IntPtr WindowsGetStringRawBuffer(IntPtr hstring, out int length);
+    [DllImport("combase.dll")] public static extern int RoGetActivationFactory(IntPtr activatableClassId, ref Guid iid, out IntPtr factory);
+
     // ------------------------------------------------------------------ IPolicyConfig (no documentada, Windows 7+)
 
     [ComImport, Guid("870af99c-171d-4f9e-af0d-e63df40c2bc9")]

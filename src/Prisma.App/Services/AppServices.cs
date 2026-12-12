@@ -24,6 +24,7 @@ public sealed class AppServices : IDisposable
     public TextExtractorService TextExtractor { get; }
     public AwakeService Awake { get; }
     public AudioService Audio { get; }
+    public MixerService Mixer { get; }
 
     private FlyoutWindow? _flyout;
     private SettingsWindow? _settingsWindow;
@@ -44,6 +45,9 @@ public sealed class AppServices : IDisposable
         TextExtractor = new TextExtractorService(Settings.App.TextExtractor);
         Awake = new AwakeService(Settings.App.Awake);
         Audio = new AudioService(Settings.App.Audio);
+        Mixer = new MixerService(Audio, Settings.App.Audio, (title, summary) =>
+            Reports.Create("audio.app_routing_unavailable", title, summary, ReportSeverity.Warning,
+                hint: "Revisar las interfaces IAudioPolicyConfigFactory en Audio/CoreAudio.cs (cambian entre builds de Windows)."));
     }
 
     public OsdWindow Osd => _osd ??= new OsdWindow();

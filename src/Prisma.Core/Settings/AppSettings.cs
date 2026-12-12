@@ -17,6 +17,16 @@ public sealed class GeneralSettings
     public bool StartWithWindows { get; set; } = true;
     public bool ShowNotifications { get; set; } = true;
     public bool FirstRunCompleted { get; set; }
+    /// <summary>Panel rápido: todo junto o con pestañas.</summary>
+    public FlyoutLayout FlyoutLayout { get; set; } = FlyoutLayout.Combined;
+    /// <summary>Última pestaña abierta del panel (brightness, audio, tools).</summary>
+    public string FlyoutTab { get; set; } = "brightness";
+}
+
+public enum FlyoutLayout
+{
+    Combined,
+    Tabs,
 }
 
 public sealed class TaskbarModuleSettings

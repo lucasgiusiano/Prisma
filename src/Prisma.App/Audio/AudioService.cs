@@ -196,6 +196,10 @@ public sealed class AudioService : IDisposable
         if (raise && changed) DefaultChanged?.Invoke();
     }
 
+    /// <summary>Abre el dispositivo COM (hay que liberarlo con CoreAudio.Release).</summary>
+    internal IMMDevice? OpenDevice(string id) =>
+        _enumerator is not null && _enumerator.GetDevice(id, out var d) == S_OK ? d : null;
+
     public AudioDevice? Find(string? id) => id is null ? null : Devices.FirstOrDefault(d => Same(d.Id, id));
     public string? DefaultId(AudioFlow flow) => _defaults[flow];
     public AudioDevice? Default(AudioFlow flow) => Find(_defaults[flow]);

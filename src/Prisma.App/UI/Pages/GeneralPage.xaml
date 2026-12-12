@@ -13,6 +13,11 @@
             <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding General.ShowNotifications}" />
         </c:SettingRow>
 
+        <c:SettingRow Icon="&#xE8A9;" Title="Panel rápido" Description="Clic izquierdo en el ícono de Prisma. Todo junto, o separado en pestañas (Brillo · Audio · Herramientas).">
+            <ComboBox x:Name="LayoutCombo" Width="190" DisplayMemberPath="Label" SelectedValuePath="Value"
+                      SelectedValue="{Binding General.FlyoutLayout}" />
+        </c:SettingRow>
+
         <Border x:Name="ConflictCard" Style="{StaticResource CardBorder}" Background="#1FF2C46D" BorderBrush="#55F2C46D" Visibility="Collapsed" Margin="0,8,0,4">
             <StackPanel>
                 <TextBlock Text="Atajos que no se pudieron registrar" FontWeight="SemiBold" />

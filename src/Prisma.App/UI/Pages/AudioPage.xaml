@@ -165,6 +165,74 @@
             <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ShowInTooltip}" />
         </c:SettingRow>
 
+        <!-- mezclador -->
+        <TextBlock Text="Mezclador del panel" Style="{StaticResource Section}" />
+        <c:SettingRow Icon="&#xE9E9;" Title="Volumen por app en el panel"
+                      Description="Como EarTrumpet: el dispositivo en uso muestra el volumen de cada app que suena en él. Las que suenan en otros dispositivos quedan en «Otros dispositivos».">
+            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ShowMixer}" />
+        </c:SettingRow>
+        <c:SettingRow Icon="&#xE8FD;" Title="Apps en el panel" Description="Todas, o solo las que elijas abajo (hasta 5). Las demás quedan plegadas en «Otras apps».">
+            <ComboBox x:Name="MixerModeCombo" Width="200" DisplayMemberPath="Label" SelectedValuePath="Value"
+                      SelectedValue="{Binding MixerApps}" SelectionChanged="MixerMode_Changed" />
+        </c:SettingRow>
+        <c:SettingRow Icon="&#xE7F3;" Title="Mostrar sonidos del sistema"
+                      Description="Los «ding» de Windows y los procesos internos del sistema (Explorador, notificaciones).">
+            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ShowSystemSounds}" />
+        </c:SettingRow>
+        <c:SettingRow Icon="&#xE9D9;" Title="Medidor de pico" Description="Una barrita que se mueve con el sonido de cada app, para ver cuál está sonando.">
+            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ShowPeakMeters}" />
+        </c:SettingRow>
+
+        <StackPanel x:Name="PinnedPanel">
+            <Grid Margin="0,8,0,0">
+                <TextBlock Text="Apps elegidas" Style="{StaticResource GroupHeader}" Margin="4,4,0,6" />
+                <TextBlock x:Name="PinCounter" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12" Margin="0,0,6,0" />
+            </Grid>
+            <ItemsControl x:Name="KnownAppsList">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Style="{StaticResource CardBorder}" Padding="14,8">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <CheckBox IsChecked="{Binding IsPinned, Mode=TwoWay}" IsEnabled="{Binding CanToggle}" VerticalAlignment="Center" Margin="0,0,6,0"
+                                          ToolTip="{Binding ToggleHint}" ToolTipService.ShowOnDisabled="True" />
+                                <Grid Grid.Column="1" Width="22" Height="22" Margin="0,0,12,0">
+                                    <Image Source="{Binding Icon}" RenderOptions.BitmapScalingMode="HighQuality"
+                                           Visibility="{Binding HasIcon, Converter={StaticResource BoolToVis}}" />
+                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE8D6;" HorizontalAlignment="Center"
+                                               Visibility="{Binding HasIcon, Converter={StaticResource InvBoolToVis}}" />
+                                </Grid>
+                                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Name}" FontSize="13.5" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Caption}" FontSize="11" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button Style="{StaticResource SubtleButton}" ToolTip="Subir" Click="PinUp_Click" IsEnabled="{Binding CanMoveUp}"
+                                            Visibility="{Binding IsPinned, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock Style="{StaticResource Icon}" Text="&#xE70E;" FontSize="13" />
+                                    </Button>
+                                    <Button Style="{StaticResource SubtleButton}" ToolTip="Bajar" Click="PinDown_Click" IsEnabled="{Binding CanMoveDown}"
+                                            Visibility="{Binding IsPinned, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="13" />
+                                    </Button>
+                                    <Button Style="{StaticResource SubtleButton}" ToolTip="Olvidar esta app (vuelve a aparecer si suena de nuevo)" Click="ForgetApp_Click">
+                                        <TextBlock Style="{StaticResource Icon}" Text="&#xE711;" FontSize="12" />
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock x:Name="NoKnownApps" Style="{StaticResource Caption}" Margin="4,0,0,4"
+                       Text="Todavía no hay apps. Aparecen acá cuando reproducen sonido (también podés fijarlas desde el menú ⋯ del panel)." />
+        </StackPanel>
+
         <!-- notificación -->
         <TextBlock Text="Notificación" Style="{StaticResource Section}" />
         <c:SettingRow Icon="&#xEA8F;" Title="Notificación rápida al cambiar" Description="Muestra el dispositivo elegido con un ícono según su tipo.">

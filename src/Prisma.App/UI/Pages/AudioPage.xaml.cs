@@ -37,8 +37,16 @@ public partial class AudioPage : UserControl
             new Option<OsdPosition>("Abajo a la derecha", OsdPosition.BottomRight),
         };
 
+        MixerModeCombo.ItemsSource = new[]
+        {
+            new Option<MixerAppsMode>("Todas", MixerAppsMode.All),
+            new Option<MixerAppsMode>("Solo las elegidas (hasta 5)", MixerAppsMode.Pinned),
+        };
+
         Loaded += (_, _) =>
         {
+            S.Mixer.CollectKnownApps(); // que aparezcan las que están sonando ahora
+            RebuildApps();
             S.Audio.DevicesChanged += Rebuild;
             S.Audio.DefaultChanged += Rebuild;
             _ready = true;
@@ -140,6 +148,96 @@ public partial class AudioPage : UserControl
         }
         // Después del clic: reconstruir la lista dentro del handler del CheckBox lo rompe.
         Dispatcher.BeginInvoke(Rebuild);
+    }
+
+    // ------------------------------------------------------------------ apps elegidas (mezclador)
+
+    private void MixerMode_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_ready) Dispatcher.BeginInvoke(RebuildApps);
+    }
+
+    private void RebuildApps()
+    {
+        var pinned = A.PinnedApps;
+        var rows = new List<KnownAppRow>();
+        for (var i = 0; i < pinned.Count; i++)
+        {
+            var app = A.FindApp(pinned[i]) ?? new KnownAudioApp { Key = pinned[i], Name = pinned[i] };
+            rows.Add(new KnownAppRow(app, this, pinned: true) { CanMoveUp = i > 0, CanMoveDown = i < pinned.Count - 1 });
+        }
+        rows.AddRange(A.KnownApps
+            .Where(a => !MixerArrangement.IsPinned(pinned, a.Key))
+            .OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Select(a => new KnownAppRow(a, this, pinned: false)));
+
+        KnownAppsList.ItemsSource = rows;
+        NoKnownApps.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        PinCounter.Text = $"{pinned.Count} de {MixerArrangement.MaxPinned}";
+        PinCounter.Foreground = (Brush)FindResource(pinned.Count >= MixerArrangement.MaxPinned ? "Warn" : "TextSecondary");
+        PinnedPanel.Opacity = A.MixerApps == MixerAppsMode.Pinned ? 1 : 0.55;
+        PinnedPanel.ToolTip = A.MixerApps == MixerAppsMode.Pinned ? null : "Se usan con «Apps en el panel: Solo las elegidas».";
+    }
+
+    internal void SetPinned(string key, bool pin)
+    {
+        if (pin)
+        {
+            if (!MixerArrangement.TryPin(A.PinnedApps, key))
+                S.Osd.ShowMessage("\uE7BA", $"Ya hay {MixerArrangement.MaxPinned} apps elegidas. Quitá una para agregar otra.");
+        }
+        else MixerArrangement.Unpin(A.PinnedApps, key);
+        Dispatcher.BeginInvoke(RebuildApps);
+    }
+
+    private void PinUp_Click(object sender, RoutedEventArgs e) => MovePin(sender, -1);
+    private void PinDown_Click(object sender, RoutedEventArgs e) => MovePin(sender, +1);
+
+    private void MovePin(object sender, int delta)
+    {
+        if (((FrameworkElement)sender).DataContext is not KnownAppRow row) return;
+        MixerArrangement.Move(A.PinnedApps, row.Key, delta);
+        RebuildApps();
+    }
+
+    private void ForgetApp_Click(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is not KnownAppRow row) return;
+        MixerArrangement.Unpin(A.PinnedApps, row.Key);
+        A.KnownApps.RemoveAll(a => string.Equals(a.Key, row.Key, StringComparison.OrdinalIgnoreCase));
+        RebuildApps();
+    }
+
+    internal sealed class KnownAppRow
+    {
+        private readonly AudioPage _page;
+        private readonly bool _pinned;
+
+        public KnownAppRow(KnownAudioApp app, AudioPage page, bool pinned)
+        {
+            _page = page;
+            _pinned = pinned;
+            Key = app.Key;
+            Name = app.Name;
+            Subtitle = app.Path ?? app.Key;
+            Icon = app.Path is null ? null : AudioIcons.FromIconPath(app.Path + ",0", 32);
+        }
+
+        public string Key { get; }
+        public string Name { get; }
+        public string Subtitle { get; }
+        public ImageSource? Icon { get; }
+        public bool HasIcon => Icon is not null;
+        public bool CanMoveUp { get; init; }
+        public bool CanMoveDown { get; init; }
+        public bool CanToggle => _pinned || A.PinnedApps.Count < MixerArrangement.MaxPinned;
+        public string ToggleHint => CanToggle ? "Mostrar en el panel" : "Ya hay 5 apps elegidas. Quitá una para agregar otra.";
+
+        public bool IsPinned
+        {
+            get => _pinned;
+            set => _page.SetPinned(Key, value);
+        }
     }
 
     // ------------------------------------------------------------------ fila

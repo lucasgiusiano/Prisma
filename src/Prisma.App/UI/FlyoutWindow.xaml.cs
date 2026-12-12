@@ -1,10 +1,12 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
 using System.Windows.Media.Animation;
 using Prisma.App.Audio;
 using Prisma.App.Interop;
 using Prisma.App.Services;
+using Prisma.App.UI.Mixer;
 using Prisma.Core.Audio;
 using Prisma.Core.Settings;
 
@@ -14,16 +16,24 @@ namespace Prisma.App.UI;
 public partial class FlyoutWindow : Window
 {
     private static AppServices S => App.Services;
+    private readonly MixerController _mixer;
     private DateTime _hiddenAt;
+    private Native.RECT _work;
+    private bool _taskbarAtTop;
+    private bool _applyingLayout;
+    private bool _menuOpen;
 
     public FlyoutWindow()
     {
         InitializeComponent();
         MonitorList.ItemsSource = S.Brightness.Monitors;
         HistoryList.ItemsSource = S.ColorPicker.History;
+        _mixer = new MixerController(S.Mixer, S.Audio, S.Settings.App.Audio);
+        AudioSection.DataContext = _mixer;
 
         Deactivated += (_, _) => HideFlyout();
         PreviewKeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Escape) HideFlyout(); };
+        SizeChanged += (_, _) => { if (IsVisible) Reposition(); }; // al desplegar secciones, mantener el panel pegado a la barra
         SourceInitialized += (_, _) =>
         {
             var hwnd = new WindowInteropHelper(this).Handle;
@@ -59,6 +69,47 @@ public partial class FlyoutWindow : Window
         IssueText.Text = "La barra no se está aplicando bien (posible cambio de Windows). Ver reporte.";
     }
 
+    // ------------------------------------------------------------------ diseño (todo junto / pestañas)
+
+    private bool AudioVisible => S.Settings.App.Audio is { } a && (a.ShowInTray || a.ShowMixer);
+
+    private void ApplyLayout()
+    {
+        var tabs = S.Settings.App.General.FlyoutLayout == FlyoutLayout.Tabs;
+        TabBar.Visibility = tabs ? Visibility.Visible : Visibility.Collapsed;
+        TabAudio.Visibility = AudioVisible ? Visibility.Visible : Visibility.Collapsed;
+
+        if (!tabs)
+        {
+            BrightnessSection.Visibility = ToolsSection.Visibility = Visibility.Visible;
+            AudioSection.Visibility = Sep1.Visibility = AudioVisible ? Visibility.Visible : Visibility.Collapsed;
+            Sep2.Visibility = Visibility.Visible;
+            return;
+        }
+
+        var tab = S.Settings.App.General.FlyoutTab;
+        if (tab == "audio" && !AudioVisible) tab = "brightness";
+        _applyingLayout = true;
+        (tab switch { "audio" => TabAudio, "tools" => TabTools, _ => TabBrightness }).IsChecked = true;
+        _applyingLayout = false;
+        ShowTab(tab);
+    }
+
+    private void ShowTab(string tab)
+    {
+        BrightnessSection.Visibility = tab == "brightness" ? Visibility.Visible : Visibility.Collapsed;
+        AudioSection.Visibility = tab == "audio" ? Visibility.Visible : Visibility.Collapsed;
+        ToolsSection.Visibility = tab == "tools" ? Visibility.Visible : Visibility.Collapsed;
+        Sep1.Visibility = Sep2.Visibility = Visibility.Collapsed;
+    }
+
+    private void Tab_Checked(object sender, RoutedEventArgs e)
+    {
+        if (sender is not RadioButton { Tag: string tab } || _applyingLayout || BrightnessSection is null) return;
+        S.Settings.App.General.FlyoutTab = tab;
+        ShowTab(tab);
+    }
+
     // ------------------------------------------------------------------ audio
 
     private sealed record AudioChip(AudioFlow Flow, string? Id, string Label, string Glyph, bool IsCurrent, bool IsEnabled, string Tooltip);
@@ -66,10 +117,14 @@ public partial class FlyoutWindow : Window
     private void RefreshAudio()
     {
         var a = S.Settings.App.Audio;
-        AudioPanel.Visibility = a.ShowInTray ? Visibility.Visible : Visibility.Collapsed;
-        if (!a.ShowInTray) return;
-        PlaybackChips.ItemsSource = Chips(AudioFlow.Playback);
-        RecordingChips.ItemsSource = Chips(AudioFlow.Recording);
+        PlaybackChips.Visibility = RecordingChips.Visibility = a.ShowInTray ? Visibility.Visible : Visibility.Collapsed;
+        MixerPanel.Visibility = InputMaster.Visibility = a.ShowMixer ? Visibility.Visible : Visibility.Collapsed;
+        if (a.ShowInTray)
+        {
+            PlaybackChips.ItemsSource = Chips(AudioFlow.Playback);
+            RecordingChips.ItemsSource = Chips(AudioFlow.Recording);
+        }
+        if (a.ShowMixer) _mixer.Refresh();
     }
 
     private static List<AudioChip> Chips(AudioFlow flow)
@@ -92,43 +147,137 @@ public partial class FlyoutWindow : Window
         if (((FrameworkElement)sender).DataContext is not AudioChip chip) return;
         if (chip.Id is null) S.Audio.Mute(chip.Flow, AudioSwitchSource.Flyout);
         else S.Audio.SwitchTo(chip.Id, AudioSwitchSource.Flyout);
-        RefreshAudio();
+        RefreshAudio(); // el predeterminado nuevo despliega sus apps
     }
+
+    private void AppMute_Click(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is MixerRowBase row) row.IsMuted = !row.IsMuted;
+    }
+
+    private void DeviceMute_Click(object sender, RoutedEventArgs e) => AppMute_Click(sender, e);
+
+    /// <summary>Menú ⋯ de una app: reproducir en otro dispositivo y fijar en el panel.</summary>
+    private void AppMore_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: MixerAppRow row } button) return;
+        var menu = new ContextMenu { PlacementTarget = button, Placement = PlacementMode.Bottom };
+        var mixer = S.Mixer;
+
+        if (row.App is { IsSystem: false } app && mixer.CanRoute)
+        {
+            var current = mixer.GetAppDevice(app);
+            var playIn = new MenuItem { Header = "Reproducir en" };
+            var byDefault = new MenuItem { Header = "Predeterminado", IsCheckable = true, IsChecked = current is null };
+            byDefault.Click += (_, _) => Route(app, null);
+            playIn.Items.Add(byDefault);
+            playIn.Items.Add(new Separator());
+            foreach (var d in S.Audio.Devices.Where(d => d.Flow == AudioFlow.Playback && d.IsActive))
+            {
+                var id = d.Id;
+                var item = new MenuItem
+                {
+                    Header = S.Audio.DisplayName(d),
+                    IsCheckable = true,
+                    IsChecked = string.Equals(current, id, StringComparison.OrdinalIgnoreCase),
+                    Icon = new TextBlock { Style = (Style)FindResource("Icon"), Text = AudioIcons.Glyph(d, AudioFlow.Playback), FontSize = 13 },
+                };
+                item.Click += (_, _) => Route(app, id);
+                playIn.Items.Add(item);
+            }
+            menu.Items.Add(playIn);
+            menu.Items.Add(new Separator());
+        }
+
+        var pinned = _mixer.IsPinned(row.Key);
+        var full = !pinned && S.Settings.App.Audio.PinnedApps.Count >= MixerArrangement.MaxPinned;
+        var pin = new MenuItem
+        {
+            Header = pinned ? "Quitar del panel" : full ? $"Fijar en el panel (máximo {MixerArrangement.MaxPinned})" : "Fijar en el panel",
+            IsEnabled = !full,
+            ToolTip = S.Settings.App.Audio.MixerApps == MixerAppsMode.All
+                ? "Las apps fijadas se usan en el modo «Solo las elegidas» (Prisma › Audio)."
+                : null,
+        };
+        ToolTipService.SetShowOnDisabled(pin, true);
+        if (full) pin.ToolTip = "Ya hay 5 apps elegidas. Quitá una para agregar otra.";
+        pin.Click += (_, _) => _mixer.TogglePin(row.Key);
+        menu.Items.Add(pin);
+
+        menu.Opened += (_, _) => _menuOpen = true;
+        menu.Closed += (_, _) =>
+        {
+            _menuOpen = false;
+            if (!IsActive) Activate(); // si el clic fue fuera de todo, el panel debe poder cerrarse de nuevo al perder el foco
+        };
+        menu.IsOpen = true;
+    }
+
+    private void Route(MixerApp app, string? deviceId)
+    {
+        if (!S.Mixer.RouteApp(app, deviceId))
+            S.Osd.ShowMessage("", $"No se pudo mover {app.Name}");
+        _mixer.RefreshSoon();
+    }
+
+    // ------------------------------------------------------------------ mostrar / ocultar
 
     private void ShowAt(int anchorX, int anchorY)
     {
         Refresh();
+        ApplyLayout();
         _ = S.Brightness.ReadAllAsync();
 
+        var mi = Native.GetMonitorInfo(Native.MonitorFromPoint(new Native.POINT { X = anchorX, Y = anchorY }, Native.MONITOR_DEFAULTTONEAREST));
+        _work = mi.rcWork;
+        _taskbarAtTop = _work.Top > mi.rcMonitor.Top;
+
         Opacity = 0;
+        Scroller.MaxHeight = double.PositiveInfinity;
         Show();
         UpdateLayout();
 
+        // Que nunca sea más alto que la pantalla: el contenido scrollea.
         var hwnd = new WindowInteropHelper(this).Handle;
         var scale = Native.GetDpiForWindow(hwnd) / 96.0;
-        var w = (int)(ActualWidth * scale);
-        var h = (int)(ActualHeight * scale);
+        var chrome = ActualHeight - Scroller.ActualHeight;
+        Scroller.MaxHeight = Math.Max(200, _work.Height / scale - chrome);
+        UpdateLayout();
 
-        var mi = Native.GetMonitorInfo(Native.MonitorFromPoint(new Native.POINT { X = anchorX, Y = anchorY }, Native.MONITOR_DEFAULTTONEAREST));
-        var work = mi.rcWork;
-        var taskbarAtTop = work.Top > mi.rcMonitor.Top;
-        var x = Math.Clamp(anchorX - w / 2, work.Left, work.Right - w);
-        var y = taskbarAtTop ? work.Top : work.Bottom - h;
-        Native.SetWindowPos(hwnd, Native.HWND_TOPMOST, x, y, 0, 0, Native.SWP_NOSIZE | Native.SWP_SHOWWINDOW);
+        var w = (int)(ActualWidth * scale);
+        var x = Math.Clamp(anchorX - w / 2, _work.Left, _work.Right - w);
+        Native.SetWindowPos(hwnd, Native.HWND_TOPMOST, x, 0, 0, 0, Native.SWP_NOSIZE | Native.SWP_SHOWWINDOW);
+        Reposition();
 
         Native.SetForegroundWindow(hwnd);
         Activate();
+        if (S.Settings.App.Audio.ShowMixer && AudioVisible) _mixer.Start();
 
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
         BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(140)));
         Slide.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty,
-            new DoubleAnimation(taskbarAtTop ? -14 : 14, 0, TimeSpan.FromMilliseconds(220)) { EasingFunction = ease });
+            new DoubleAnimation(_taskbarAtTop ? -14 : 14, 0, TimeSpan.FromMilliseconds(220)) { EasingFunction = ease });
+    }
+
+    /// <summary>Pega el panel a la barra de tareas (abajo o arriba) según su alto actual.</summary>
+    private void Reposition()
+    {
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero) return;
+        var scale = Native.GetDpiForWindow(hwnd) / 96.0;
+        var h = (int)(ActualHeight * scale);
+        Native.GetWindowRect(hwnd, out var r);
+        var y = _taskbarAtTop ? _work.Top : _work.Bottom - h;
+        Native.SetWindowPos(hwnd, Native.HWND_TOPMOST, r.Left, y, 0, 0, Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
     }
 
     private void HideFlyout()
     {
         if (!IsVisible) return;
+        // Si el menú ⋯ está abierto, el panel pierde el foco pero no hay que cerrarlo.
+        if (_menuOpen) return;
         _hiddenAt = DateTime.UtcNow;
+        _mixer.Stop();
         S.Settings.Flush();
         Hide();
     }
@@ -139,6 +288,7 @@ public partial class FlyoutWindow : Window
 
     private async void Refresh_Click(object sender, RoutedEventArgs e)
     {
+        S.Audio.Refresh();
         await S.Brightness.RefreshAsync();
         Refresh();
     }
@@ -168,7 +318,7 @@ public partial class FlyoutWindow : Window
         if (((FrameworkElement)sender).DataContext is string hex)
         {
             S.ColorPicker.Copy(hex);
-            S.Osd.ShowMessage("", $"{S.ColorPicker.Format(hex)} copiado", new System.Windows.Media.BrushConverter().ConvertFromString(hex) as System.Windows.Media.Brush);
+            S.Osd.ShowMessage("", $"{S.ColorPicker.Format(hex)} copiado", new System.Windows.Media.BrushConverter().ConvertFromString(hex) as System.Windows.Media.Brush);
         }
     }
 

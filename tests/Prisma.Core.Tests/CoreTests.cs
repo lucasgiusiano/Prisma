@@ -236,3 +236,63 @@ public class AudioSettingsTests
         Assert.True(back.Audio.SwitchCommunications);
     }
 }
+
+public class MixerArrangementTests
+{
+    private sealed record App(string Key);
+    private static readonly App[] Playing = [new("chrome.exe"), new("discord.exe"), new("spotify.exe")];
+
+    [Fact]
+    public void AllMode_KeepsEverythingInMain()
+    {
+        var (main, others) = Prisma.Core.Audio.MixerArrangement.Arrange(Playing, a => a.Key, Prisma.Core.Audio.MixerAppsMode.All, ["spotify.exe"]);
+        Assert.Equal(["chrome.exe", "discord.exe", "spotify.exe"], main.Select(s => s.Key));
+        Assert.Empty(others);
+    }
+
+    [Fact]
+    public void PinnedMode_PinsInOrder_PlaceholdersForSilent_RestInOthers()
+    {
+        var (main, others) = Prisma.Core.Audio.MixerArrangement.Arrange(Playing, a => a.Key, Prisma.Core.Audio.MixerAppsMode.Pinned,
+            ["SPOTIFY.exe", "vlc.exe", "chrome.exe"]);
+        Assert.Equal(["SPOTIFY.exe", "vlc.exe", "chrome.exe"], main.Select(s => s.Key));
+        Assert.Equal([true, false, true], main.Select(s => s.IsPlaying));
+        Assert.Equal(["discord.exe"], others.Select(a => a.Key));
+    }
+
+    [Fact]
+    public void TryPin_StopsAtFive()
+    {
+        var pins = new List<string> { "a", "b", "c", "d" };
+        Assert.True(Prisma.Core.Audio.MixerArrangement.TryPin(pins, "e"));
+        Assert.False(Prisma.Core.Audio.MixerArrangement.TryPin(pins, "f"));
+        Assert.True(Prisma.Core.Audio.MixerArrangement.TryPin(pins, "A")); // ya estaba
+        Assert.Equal(5, pins.Count);
+    }
+
+    [Fact]
+    public void Move_SwapsNeighbours()
+    {
+        var pins = new List<string> { "a", "b", "c" };
+        Prisma.Core.Audio.MixerArrangement.Move(pins, "c", -1);
+        Assert.Equal(["a", "c", "b"], pins);
+        Prisma.Core.Audio.MixerArrangement.Move(pins, "a", -1); // ya es el primero
+        Assert.Equal(["a", "c", "b"], pins);
+    }
+
+    [Theory]
+    [InlineData(@"C:\Program Files\Google\Chrome\Application\chrome.exe", "chrome.exe")]
+    [InlineData(@"C:\Users\x\AppData\Local\Discord\app-1.0.9200\Discord.exe", "discord.exe")]
+    [InlineData(@"C:\Program Files\WindowsApps\SpotifyAB.SpotifyMusic_1.250.0.0_x64__zpdnekdrzrea0\Spotify.exe", "pkg:spotifyab.spotifymusic_zpdnekdrzrea0")]
+    public void AppKey_IsStableAcrossVersions(string path, string expected) =>
+        Assert.Equal(expected, Prisma.Core.Audio.AudioAppKey.FromPath(path));
+
+    [Fact]
+    public void Remember_ReportsChanges()
+    {
+        var s = new AudioSettings();
+        Assert.True(s.Remember("chrome.exe", "Google Chrome", @"C:\chrome.exe"));
+        Assert.False(s.Remember("CHROME.EXE", "Google Chrome", @"C:\chrome.exe"));
+        Assert.Single(s.KnownApps);
+    }
+}

@@ -55,9 +55,12 @@ public static class AudioIcons
     private static readonly Dictionary<string, ImageSource?> Cache = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Ícono del panel de sonido (PKEY_DeviceClass_IconPath), o null si no se puede extraer.</summary>
-    public static ImageSource? SystemIcon(AudioDevice? device, int size = 64)
+    public static ImageSource? SystemIcon(AudioDevice? device, int size = 64) => FromIconPath(device?.IconPath, size);
+
+    /// <summary>Ícono desde "ruta,índice" (índice negativo = id de recurso). Null si no se puede extraer.</summary>
+    public static ImageSource? FromIconPath(string? iconPath, int size = 32)
     {
-        if (device?.IconPath is not { Length: > 0 } raw) return null;
+        if (iconPath is not { Length: > 0 } raw) return null;
         var key = $"{raw}|{size}";
         if (Cache.TryGetValue(key, out var cached)) return cached;
 

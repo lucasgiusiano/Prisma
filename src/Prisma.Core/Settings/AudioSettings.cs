@@ -49,6 +49,36 @@ public sealed class AudioSettings
     public OsdPosition NotificationPosition { get; set; } = OsdPosition.TopCenter;
     public int NotificationMs { get; set; } = 1500;
 
+    /// <summary>Mezclador por app (como EarTrumpet) en el panel rápido.</summary>
+    public bool ShowMixer { get; set; } = true;
+    public MixerAppsMode MixerApps { get; set; } = MixerAppsMode.All;
+    /// <summary>Mostrar "Sonidos del sistema" y los procesos internos de Windows.</summary>
+    public bool ShowSystemSounds { get; set; }
+    /// <summary>Barrita que se mueve con el sonido de cada app.</summary>
+    public bool ShowPeakMeters { get; set; } = true;
+    /// <summary>Apps elegidas para el panel (claves de <see cref="AudioAppKey"/>), en orden.</summary>
+    public List<string> PinnedApps { get; set; } = new();
+    /// <summary>Apps que tuvieron audio alguna vez (para poder elegirlas aunque no estén abiertas).</summary>
+    public List<KnownAudioApp> KnownApps { get; set; } = new();
+
+    public KnownAudioApp? FindApp(string key) =>
+        KnownApps.FirstOrDefault(a => string.Equals(a.Key, key, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Registra o actualiza una app conocida. Devuelve true si cambió algo.</summary>
+    public bool Remember(string key, string name, string? path)
+    {
+        var app = FindApp(key);
+        if (app is null)
+        {
+            KnownApps.Add(new KnownAudioApp { Key = key, Name = name, Path = path });
+            return true;
+        }
+        if (app.Name == name && app.Path == path) return false;
+        app.Name = name;
+        app.Path = path;
+        return true;
+    }
+
     /// <summary>Datos por dispositivo (alias, atajo directo, último nombre conocido).</summary>
     public List<AudioDeviceEntry> Devices { get; set; } = new();
 
@@ -76,6 +106,14 @@ public sealed class AudioSettings
     public void Prune() =>
         Devices.RemoveAll(d => string.IsNullOrWhiteSpace(d.Alias) && string.IsNullOrWhiteSpace(d.Hotkey) &&
                                !For(d.Flow).Rotation.Contains(d.Id, StringComparer.OrdinalIgnoreCase));
+}
+
+public sealed class KnownAudioApp
+{
+    public string Key { get; set; } = "";
+    public string Name { get; set; } = "";
+    /// <summary>Ruta del ejecutable (para el ícono).</summary>
+    public string? Path { get; set; }
 }
 
 public sealed class AudioFlowSettings
