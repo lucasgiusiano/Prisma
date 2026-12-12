@@ -280,33 +280,75 @@ public sealed class BrightnessService : IDisposable
 
     public void ApplyPreset(BrightnessPreset preset, bool fromHotkey = false)
     {
-        foreach (var m in Monitors.Where(m => m.IsSupported))
-            if (preset.ValueFor(m.Id) is { } v) m.Brightness = v;
+        ApplyValues(preset);
         Log.Info($"Preset de brillo: {preset.Name}");
         if (fromHotkey && Monitors.Any(m => m.IsSupported))
             HotkeyChanged?.Invoke((int)Monitors.Where(m => m.IsSupported).Average(m => m.Brightness), preset.Name);
     }
 
-    public void SaveCurrentInto(BrightnessPreset preset)
+    /// <summary>Aplica un brillo (global o por monitor). Los monitores sin valor no se tocan.</summary>
+    public void ApplyValues(IBrightnessValues values)
     {
-        preset.Global = null;
-        preset.PerMonitor = Monitors.Where(m => m.IsSupported).ToDictionary(m => m.Id, m => m.Brightness);
+        foreach (var m in Monitors.Where(m => m.IsSupported))
+            if (values.ValueFor(m.Id) is { } v) m.Brightness = v;
+    }
+
+    /// <summary>Aplica lo que indica un horario (su nivel o su brillo propio).</summary>
+    public void ApplyScheduleEntry(BrightnessScheduleEntry entry)
+    {
+        if (entry.Target == ScheduleTarget.Custom)
+        {
+            ApplyValues(entry);
+            Log.Info($"Horario de brillo {entry.Time}: brillo propio");
+        }
+        else if (FindPreset(entry.Preset) is { } preset)
+        {
+            ApplyPreset(preset);
+        }
+        else
+        {
+            Log.Warn($"Horario de brillo {entry.Time}: no existe el nivel «{entry.Preset}»");
+        }
+    }
+
+    public void SaveCurrentInto(IBrightnessValues target)
+    {
+        target.Global = null;
+        target.PerMonitor = Monitors.Where(m => m.IsSupported).ToDictionary(m => m.Id, m => m.Brightness);
     }
 
     public BrightnessPreset? FindPreset(string name) =>
         _settings.Presets.FirstOrDefault(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>Texto corto de un brillo: "Todos al 80%" o "P27FBA 80% · C24F390 60%".</summary>
+    public string Describe(IBrightnessValues v)
+    {
+        if (v.PerMonitor.Count == 0) return v.Global is { } g ? $"Todos al {g}%" : "Sin brillo definido";
+        var parts = Monitors.Where(m => v.PerMonitor.ContainsKey(m.Id)).Select(m => $"{m.Name} {v.PerMonitor[m.Id]}%").ToList();
+        var unknown = v.PerMonitor.Keys.Count(id => Monitors.All(m => m.Id != id));
+        if (unknown > 0) parts.Add($"+{unknown} desconectado(s)");
+        if (v.Global is { } rest) parts.Add($"el resto {rest}%");
+        return string.Join(" · ", parts);
+    }
+
+    /// <summary>
+    /// Vuelve a evaluar la programación después de editar horarios. Si el horario editado es el vigente,
+    /// se aplica de nuevo con sus valores nuevos; si no, solo se aplica si cambió cuál es el vigente.
+    /// </summary>
+    public void ReevaluateSchedule(string? editedId = null)
+    {
+        if (editedId is not null && BrightnessSchedule.ActiveAt(_settings.Schedule, DateTime.Now)?.Entry.Id == editedId)
+            _lastScheduleKey = null;
+        ApplySchedule();
+    }
+
     private void ApplySchedule()
     {
         if (!_settings.ScheduleEnabled) { _lastScheduleKey = null; return; }
-        var now = DateTime.Now;
-        var entry = BrightnessSchedule.ActiveAt(_settings.Schedule, TimeOnly.FromDateTime(now));
-        if (entry is null) return;
-
-        var key = $"{entry.Time}|{entry.Preset}";
-        if (key == _lastScheduleKey) return;
-        _lastScheduleKey = key;
-        if (FindPreset(entry.Preset) is { } preset) ApplyPreset(preset);
+        var active = BrightnessSchedule.ActiveAt(_settings.Schedule, DateTime.Now);
+        if (active is null || active.Key == _lastScheduleKey) return;
+        _lastScheduleKey = active.Key;
+        ApplyScheduleEntry(active.Entry);
     }
 
     public void Dispose()

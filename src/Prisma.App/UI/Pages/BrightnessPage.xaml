@@ -58,8 +58,11 @@
         </c:SettingRow>
 
         <Grid Margin="0,22,0,8">
-            <TextBlock Text="Niveles guardados" Style="{StaticResource Section}" Margin="2,0,0,0" VerticalAlignment="Center" />
-            <Button HorizontalAlignment="Right" Padding="12,5" Click="AddPreset_Click">
+            <StackPanel Margin="2,0,0,0" VerticalAlignment="Center">
+                <TextBlock Text="Niveles guardados" Style="{StaticResource Section}" Margin="0" />
+                <TextBlock Style="{StaticResource Caption}" Text="Brillos que aplicás con un clic, con un atajo o desde un horario." Margin="0,2,0,0" />
+            </StackPanel>
+            <Button HorizontalAlignment="Right" VerticalAlignment="Center" Padding="12,5" Click="AddPreset_Click">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE710;" FontSize="13" Margin="0,0,8,0" />
                     <TextBlock Text="Nuevo nivel" />
@@ -69,24 +72,35 @@
         <ItemsControl x:Name="PresetList">
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
-                    <Border Style="{StaticResource CardBorder}">
+                    <Border Style="{StaticResource CardBorder}" Padding="16,12">
                         <Grid>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="170" />
+                                <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBox Text="{Binding Name, UpdateSourceTrigger=LostFocus}" VerticalAlignment="Center" Margin="0,0,12,0" />
-                            <TextBlock Grid.Column="1" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,12,0"
-                                       Loaded="PresetSummary_Loaded" />
-                            <c:HotkeyBox Grid.Column="2" Hotkey="{Binding Hotkey}" Margin="0,0,12,0" MinWidth="130" />
-                            <StackPanel Grid.Column="3" Orientation="Horizontal">
-                                <Button Style="{StaticResource SubtleButton}" ToolTip="Aplicar" Click="ApplyPreset_Click">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE706;" FontSize="18" Margin="0,0,16,0" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" />
+                                    <Border Background="#14FFFFFF" CornerRadius="4" Padding="6,1" Margin="10,0,0,0" VerticalAlignment="Center"
+                                            Visibility="{Binding HasHotkey, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock Text="{Binding Hotkey}" FontSize="11" Foreground="{StaticResource TextSecondary}" />
+                                    </Border>
+                                </StackPanel>
+                                <TextBlock Text="{Binding Summary}" Style="{StaticResource Caption}" Margin="0,2,0,0" />
+                                <TextBlock Text="{Binding UsedBy}" Style="{StaticResource Caption}" Foreground="{StaticResource TextTertiary}" FontSize="11"
+                                           Visibility="{Binding HasUsedBy, Converter={StaticResource BoolToVis}}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Style="{StaticResource SubtleButton}" ToolTip="Aplicar ahora" Click="ApplyPreset_Click">
                                     <TextBlock Style="{StaticResource Icon}" Text="&#xE768;" FontSize="14" />
                                 </Button>
-                                <Button Style="{StaticResource SubtleButton}" ToolTip="Guardar el brillo actual en este nivel" Click="SavePreset_Click">
+                                <Button Style="{StaticResource SubtleButton}" ToolTip="Guardar en este nivel el brillo que tienen ahora los monitores" Click="SavePreset_Click">
                                     <TextBlock Style="{StaticResource Icon}" Text="&#xE74E;" FontSize="14" />
+                                </Button>
+                                <Button Style="{StaticResource SubtleButton}" ToolTip="Editar" Click="EditPreset_Click">
+                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE70F;" FontSize="14" />
                                 </Button>
                                 <Button Style="{StaticResource SubtleButton}" ToolTip="Borrar" Click="DeletePreset_Click">
                                     <TextBlock Style="{StaticResource Icon}" Text="&#xE74D;" FontSize="14" />
@@ -97,24 +111,62 @@
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
+        <TextBlock x:Name="NoPresets" Style="{StaticResource Caption}" Margin="4,0,0,4" Visibility="Collapsed"
+                   Text="No hay niveles guardados. Creá uno con «Nuevo nivel»." />
 
         <TextBlock Text="Programación" Style="{StaticResource Section}" />
-        <c:SettingRow Icon="&#xE823;" Title="Cambiar de nivel según la hora" Description="Aplica el nivel elegido al llegar cada horario. Si lo cambiás a mano, se respeta hasta el próximo horario.">
-            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ScheduleEnabled}" />
+        <c:SettingRow Icon="&#xE823;" Title="Cambiar el brillo según la hora" Description="Si lo cambiás a mano, se respeta hasta el próximo horario.">
+            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ScheduleEnabled}" Click="ScheduleSwitch_Click" />
         </c:SettingRow>
+        <Border x:Name="ScheduleStatusCard" Background="{StaticResource AccentSoft}" CornerRadius="8" Padding="14,9" Margin="0,0,0,4">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE916;" FontSize="14" Foreground="{StaticResource Accent}" Margin="0,0,10,0" />
+                <TextBlock x:Name="ScheduleStatus" FontSize="12.5" TextWrapping="Wrap" />
+            </StackPanel>
+        </Border>
         <ItemsControl x:Name="ScheduleList">
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
                     <Border Style="{StaticResource CardBorder}" Padding="16,10">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="A las" VerticalAlignment="Center" Margin="0,0,10,0" Foreground="{StaticResource TextSecondary}" />
-                            <TextBox Width="70" Text="{Binding Time, UpdateSourceTrigger=LostFocus}" TextAlignment="Center" VerticalAlignment="Center" />
-                            <TextBlock Text="aplicar" VerticalAlignment="Center" Margin="12,0,10,0" Foreground="{StaticResource TextSecondary}" />
-                            <ComboBox Width="170" SelectedValue="{Binding Preset}" Loaded="PresetCombo_Loaded" VerticalAlignment="Center" />
-                            <Button Style="{StaticResource SubtleButton}" ToolTip="Quitar" Margin="8,0,0,0" Click="DeleteSchedule_Click">
-                                <TextBlock Style="{StaticResource Icon}" Text="&#xE74D;" FontSize="14" />
-                            </Button>
-                        </StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <CheckBox IsChecked="{Binding Enabled}" VerticalAlignment="Center" Margin="0,0,10,0"
+                                      ToolTip="Activo" Click="ScheduleEnabled_Click" />
+                            <Grid Grid.Column="1" Opacity="{Binding ContentOpacity}" Background="Transparent" Cursor="Hand"
+                                  MouseLeftButtonUp="EditScheduleRow_Click">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="84" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding Time}" FontSize="22" FontFamily="{StaticResource DisplayFont}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <TextBlock Text="{Binding Title}" FontSize="14" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                </StackPanel>
+                            </Grid>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Border Background="{StaticResource AccentSoft}" CornerRadius="4" Padding="6,1" Margin="0,0,8,0" VerticalAlignment="Center"
+                                        Visibility="{Binding IsActive, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="Vigente" FontSize="11" Foreground="{StaticResource Accent}" />
+                                </Border>
+                                <Button Style="{StaticResource SubtleButton}" ToolTip="Aplicar ahora" Click="ApplySchedule_Click">
+                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE768;" FontSize="14" />
+                                </Button>
+                                <Button Style="{StaticResource SubtleButton}" ToolTip="Editar" Click="EditSchedule_Click">
+                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE70F;" FontSize="14" />
+                                </Button>
+                                <Button Style="{StaticResource SubtleButton}" ToolTip="Duplicar" Click="DuplicateSchedule_Click">
+                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE8C8;" FontSize="14" />
+                                </Button>
+                                <Button Style="{StaticResource SubtleButton}" ToolTip="Borrar" Click="DeleteSchedule_Click">
+                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE74D;" FontSize="14" />
+                                </Button>
+                            </StackPanel>
+                        </Grid>
                     </Border>
                 </DataTemplate>
             </ItemsControl.ItemTemplate>

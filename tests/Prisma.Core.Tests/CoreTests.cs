@@ -103,14 +103,64 @@ public class ColorAndScheduleTests
     [Fact]
     public void Hsl() => Assert.Equal("hsl(0, 100%, 50%)", ColorFormats.Get("HSL").Format(new Rgb(255, 0, 0)));
 
+    // 2026-12-07 es lunes.
+    private static DateTime Mon(int h, int m = 0) => new(2026, 12, 7, h, m, 0);
+
     [Fact]
     public void ScheduleWrapsAroundMidnight()
     {
         var entries = new[] { new BrightnessScheduleEntry { Time = "08:00", Preset = "Día" }, new BrightnessScheduleEntry { Time = "20:30", Preset = "Noche" } };
-        Assert.Equal("Noche", BrightnessSchedule.ActiveAt(entries, new TimeOnly(2, 0))!.Preset);
-        Assert.Equal("Día", BrightnessSchedule.ActiveAt(entries, new TimeOnly(12, 0))!.Preset);
-        Assert.Equal("Noche", BrightnessSchedule.ActiveAt(entries, new TimeOnly(21, 0))!.Preset);
+        Assert.Equal("Noche", BrightnessSchedule.ActiveAt(entries, Mon(2))!.Entry.Preset);
+        Assert.Equal("Día", BrightnessSchedule.ActiveAt(entries, Mon(12))!.Entry.Preset);
+        Assert.Equal("Noche", BrightnessSchedule.ActiveAt(entries, Mon(21))!.Entry.Preset);
     }
+
+    [Fact]
+    public void Schedule_RespectsDaysAndDisabled()
+    {
+        var weekday = new BrightnessScheduleEntry { Time = "08:00", Preset = "Trabajo", Days = [DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday] };
+        var weekend = new BrightnessScheduleEntry { Time = "11:00", Preset = "Finde", Days = [DayOfWeek.Saturday, DayOfWeek.Sunday] };
+        var off = new BrightnessScheduleEntry { Time = "09:00", Preset = "Apagado", Enabled = false };
+        var all = new[] { weekday, weekend, off };
+
+        Assert.Equal("Trabajo", BrightnessSchedule.ActiveAt(all, Mon(12))!.Entry.Preset);
+        // Lunes 07:00: lo último que corrió fue el domingo 11:00.
+        var early = BrightnessSchedule.ActiveAt(all, Mon(7))!;
+        Assert.Equal("Finde", early.Entry.Preset);
+        Assert.Equal(new DateTime(2026, 12, 6, 11, 0, 0), early.At);
+        // Viernes 12:00 → próximo: sábado 11:00.
+        var next = BrightnessSchedule.NextAfter(all, new DateTime(2026, 12, 11, 12, 0, 0))!;
+        Assert.Equal("Finde", next.Entry.Preset);
+        Assert.Equal(DayOfWeek.Saturday, next.At.DayOfWeek);
+    }
+
+    [Fact]
+    public void Schedule_CustomNeedsValues()
+    {
+        var empty = new BrightnessScheduleEntry { Time = "08:00", Target = ScheduleTarget.Custom };
+        Assert.Null(BrightnessSchedule.ActiveAt([empty], Mon(12)));
+        empty.PerMonitor["mon-1"] = 40;
+        Assert.Same(empty, BrightnessSchedule.ActiveAt([empty], Mon(12))!.Entry);
+        Assert.Equal(40, empty.ValueFor("mon-1"));
+        Assert.Null(empty.ValueFor("mon-2"));
+    }
+
+    [Fact]
+    public void Schedule_OldJsonStillLoads()
+    {
+        var json = """{ "brightness": { "schedule": [ { "time": "21:30", "preset": "Noche" } ] } }""";
+        var s = JsonSerializer.Deserialize<AppSettings>(json, JsonStore.Options)!;
+        var e = Assert.Single(s.Brightness.Schedule);
+        Assert.True(e.Enabled);
+        Assert.Equal(ScheduleTarget.Preset, e.Target);
+        Assert.Empty(e.Days);
+    }
+
+    [Theory]
+    [InlineData(new DayOfWeek[0], "Todos los días")]
+    [InlineData(new[] { DayOfWeek.Saturday, DayOfWeek.Sunday }, "Fines de semana")]
+    [InlineData(new[] { DayOfWeek.Friday, DayOfWeek.Monday }, "Lun, Vie")]
+    public void DescribesDays(DayOfWeek[] days, string expected) => Assert.Equal(expected, BrightnessSchedule.DescribeDays(days));
 }
 
 public class AudioRotationTests

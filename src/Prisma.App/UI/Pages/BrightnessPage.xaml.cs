@@ -1,6 +1,8 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using Prisma.App.Services;
+using Prisma.Core.Brightness;
 using Prisma.Core.Settings;
 
 namespace Prisma.App.UI.Pages;
@@ -15,87 +17,193 @@ public partial class BrightnessPage : UserControl
         InitializeComponent();
         DataContext = B;
         MonitorList.ItemsSource = S.Brightness.Monitors;
-        Loaded += (_, _) => { S.Brightness.MonitorsChanged += UpdateHint; UpdateHint(); RefreshLists(); };
-        Unloaded += (_, _) => S.Brightness.MonitorsChanged -= UpdateHint;
+        Loaded += (_, _) => { S.Brightness.MonitorsChanged += OnMonitorsChanged; OnMonitorsChanged(); };
+        Unloaded += (_, _) => S.Brightness.MonitorsChanged -= OnMonitorsChanged;
     }
 
-    private void UpdateHint() =>
+    private void OnMonitorsChanged()
+    {
         DdcHint.Visibility = S.Brightness.Monitors.Any(m => !m.IsSupported) ? Visibility.Visible : Visibility.Collapsed;
+        RefreshLists(); // los resúmenes usan los nombres de los monitores
+    }
+
+    // ------------------------------------------------------------------ filas
+
+    private sealed record PresetRow(BrightnessPreset Preset, string Name, string Summary, string? Hotkey, string UsedBy)
+    {
+        public bool HasHotkey => !string.IsNullOrWhiteSpace(Hotkey);
+        public bool HasUsedBy => UsedBy.Length > 0;
+    }
+
+    private sealed record ScheduleRow(BrightnessScheduleEntry Entry, string Time, string Title, string Subtitle, bool IsActive)
+    {
+        public bool Enabled { get => Entry.Enabled; set => Entry.Enabled = value; }
+        public double ContentOpacity => Entry.Enabled ? 1 : 0.45;
+    }
 
     private void RefreshLists()
     {
-        PresetList.ItemsSource = null;
-        PresetList.ItemsSource = B.Presets;
-        ScheduleList.ItemsSource = null;
-        ScheduleList.ItemsSource = B.Schedule;
+        PresetList.ItemsSource = B.Presets.Select(p =>
+        {
+            var used = B.Schedule.Where(e => e.Target == ScheduleTarget.Preset && e.Preset.Equals(p.Name, StringComparison.OrdinalIgnoreCase))
+                .Select(e => e.Time).OrderBy(t => t).ToList();
+            return new PresetRow(p, p.Name, S.Brightness.Describe(p), p.Hotkey,
+                used.Count == 0 ? "" : "Lo usa el horario de las " + string.Join(", ", used));
+        }).ToList();
+        NoPresets.Visibility = B.Presets.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        var now = DateTime.Now;
+        var active = B.ScheduleEnabled ? BrightnessSchedule.ActiveAt(B.Schedule, now) : null;
+        ScheduleList.ItemsSource = B.Schedule
+            .OrderBy(e => BrightnessSchedule.TryParseTime(e.Time, out var t) ? t : TimeOnly.MaxValue)
+            .Select(e => new ScheduleRow(e, e.Time, Title(e), Subtitle(e), active?.Entry == e))
+            .ToList();
+
+        UpdateStatus(active, now);
     }
 
-    private async void Refresh_Click(object sender, RoutedEventArgs e) => await S.Brightness.RefreshAsync();
+    private static string Title(BrightnessScheduleEntry e) => e.Target == ScheduleTarget.Preset
+        ? (S.Brightness.FindPreset(e.Preset) is null ? $"Nivel «{e.Preset}» (no existe)" : $"Nivel «{e.Preset}»")
+        : S.Brightness.Describe(e);
 
-    // ------------------------------------------------------------------ presets
-
-    private void PresetSummary_Loaded(object sender, RoutedEventArgs e)
+    private static string Subtitle(BrightnessScheduleEntry e)
     {
-        if (sender is TextBlock { DataContext: BrightnessPreset p } tb) tb.Text = Summary(p);
-    }
-
-    private static string Summary(BrightnessPreset p)
-    {
-        if (p.PerMonitor.Count == 0) return p.Global is { } g ? $"Todos al {g}%" : "Vacío";
-        var parts = S.Brightness.Monitors.Where(m => p.PerMonitor.ContainsKey(m.Id)).Select(m => $"{m.Name} {p.PerMonitor[m.Id]}%").ToList();
-        var unknown = p.PerMonitor.Count - parts.Count;
-        if (unknown > 0) parts.Add($"+{unknown} desconectado(s)");
+        var parts = new List<string> { BrightnessSchedule.DescribeDays(e.Days) };
+        if (e.Target == ScheduleTarget.Preset && S.Brightness.FindPreset(e.Preset) is { } p) parts.Add(S.Brightness.Describe(p));
+        if (e.Target == ScheduleTarget.Custom) parts.Add("brillo propio");
+        if (!e.Enabled) parts.Add("desactivado");
         return string.Join(" · ", parts);
     }
 
+    private void UpdateStatus(ScheduleOccurrence? active, DateTime now)
+    {
+        if (!B.ScheduleEnabled || B.Schedule.Count == 0)
+        {
+            ScheduleStatusCard.Visibility = Visibility.Collapsed;
+            return;
+        }
+        ScheduleStatusCard.Visibility = Visibility.Visible;
+        var next = BrightnessSchedule.NextAfter(B.Schedule, now);
+        if (active is null && next is null)
+        {
+            ScheduleStatus.Text = "Ningún horario activo.";
+            return;
+        }
+        var parts = new List<string>();
+        if (active is not null) parts.Add($"Vigente: {Short(active.Entry)} (desde las {active.Entry.Time}{DayHint(active.At, now)})");
+        if (next is not null) parts.Add($"Próximo: {Short(next.Entry)} a las {next.Entry.Time}{DayHint(next.At, now)}");
+        ScheduleStatus.Text = string.Join("   ·   ", parts);
+    }
+
+    private static string Short(BrightnessScheduleEntry e) => e.Target == ScheduleTarget.Preset ? e.Preset : S.Brightness.Describe(e);
+
+    private static string DayHint(DateTime at, DateTime now) => (at.Date - now.Date).Days switch
+    {
+        0 => "",
+        -1 => " de ayer",
+        1 => " de mañana",
+        _ => " del " + at.ToString("dddd", new System.Globalization.CultureInfo("es-ES")),
+    };
+
+    private async void Refresh_Click(object sender, RoutedEventArgs e) => await S.Brightness.RefreshAsync();
+
+    private static T? Item<T>(object sender) where T : class => (sender as FrameworkElement)?.DataContext as T;
+
+    // ------------------------------------------------------------------ niveles
+
     private void AddPreset_Click(object sender, RoutedEventArgs e)
     {
-        var preset = new BrightnessPreset { Name = $"Nivel {B.Presets.Count + 1}" };
-        S.Brightness.SaveCurrentInto(preset);
-        B.Presets.Add(preset);
+        if (DialogChrome.ShowFor(new PresetEditorWindow(null), this)) RefreshLists();
+    }
+
+    private void EditPreset_Click(object sender, RoutedEventArgs e)
+    {
+        if (Item<PresetRow>(sender) is not { } row || !DialogChrome.ShowFor(new PresetEditorWindow(row.Preset), this)) return;
         RefreshLists();
+        // Si el horario vigente usa este nivel, aplicar los valores nuevos.
+        var active = B.ScheduleEnabled ? BrightnessSchedule.ActiveAt(B.Schedule, DateTime.Now) : null;
+        if (active is { Entry.Target: ScheduleTarget.Preset } && active.Entry.Preset.Equals(row.Preset.Name, StringComparison.OrdinalIgnoreCase))
+            S.Brightness.ReevaluateSchedule(active.Entry.Id);
     }
 
     private void ApplyPreset_Click(object sender, RoutedEventArgs e)
     {
-        if (((FrameworkElement)sender).DataContext is BrightnessPreset p) S.Brightness.ApplyPreset(p);
+        if (Item<PresetRow>(sender) is { } row) S.Brightness.ApplyPreset(row.Preset);
     }
 
     private void SavePreset_Click(object sender, RoutedEventArgs e)
     {
-        if (((FrameworkElement)sender).DataContext is not BrightnessPreset p) return;
-        S.Brightness.SaveCurrentInto(p);
-        S.Osd.ShowMessage("", $"«{p.Name}» guardado con el brillo actual");
+        if (Item<PresetRow>(sender) is not { } row) return;
+        S.Brightness.SaveCurrentInto(row.Preset);
+        S.Osd.ShowMessage("", $"«{row.Name}» guardado con el brillo actual");
         RefreshLists();
     }
 
     private void DeletePreset_Click(object sender, RoutedEventArgs e)
     {
-        if (((FrameworkElement)sender).DataContext is not BrightnessPreset p) return;
+        if (Item<PresetRow>(sender) is not { } row) return;
+        var p = row.Preset;
+        var users = B.Schedule.Where(x => x.Target == ScheduleTarget.Preset && x.Preset.Equals(p.Name, StringComparison.OrdinalIgnoreCase)).ToList();
+        var question = users.Count == 0
+            ? $"¿Borrar el nivel «{p.Name}»?"
+            : $"¿Borrar el nivel «{p.Name}»?\n\nLo usa{(users.Count > 1 ? "n" : "")} {users.Count} horario(s). Van a conservar el mismo brillo, guardado en el propio horario.";
+        if (MessageBox.Show(Window.GetWindow(this)!, question, "Borrar nivel", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK)
+            return;
+
+        foreach (var entry in users)
+        {
+            entry.Target = ScheduleTarget.Custom;
+            entry.Preset = "";
+            entry.CopyValuesFrom(p);
+        }
         B.Presets.Remove(p);
         RefreshLists();
     }
 
-    // ------------------------------------------------------------------ programación
+    // ------------------------------------------------------------------ horarios
 
-    private void PresetCombo_Loaded(object sender, RoutedEventArgs e)
+    private void AddSchedule_Click(object sender, RoutedEventArgs e) => OpenSchedule(null);
+
+    private void EditSchedule_Click(object sender, RoutedEventArgs e) => OpenSchedule(Item<ScheduleRow>(sender)?.Entry);
+
+    private void EditScheduleRow_Click(object sender, MouseButtonEventArgs e) => OpenSchedule(Item<ScheduleRow>(sender)?.Entry);
+
+    private void OpenSchedule(BrightnessScheduleEntry? entry, BrightnessScheduleEntry? template = null)
     {
-        if (sender is not ComboBox cb) return;
-        var current = cb.SelectedValue;
-        cb.ItemsSource = B.Presets.Select(p => p.Name).ToList();
-        cb.SelectedValue = current;
+        var dialog = new ScheduleEditorWindow(entry, template);
+        if (!DialogChrome.ShowFor(dialog, this)) return;
+        RefreshLists();
+        S.Brightness.ReevaluateSchedule(dialog.SavedId);
     }
 
-    private void AddSchedule_Click(object sender, RoutedEventArgs e)
+    private void ApplySchedule_Click(object sender, RoutedEventArgs e)
     {
-        B.Schedule.Add(new BrightnessScheduleEntry { Time = "12:00", Preset = B.Presets.FirstOrDefault()?.Name ?? "" });
-        RefreshLists();
+        if (Item<ScheduleRow>(sender) is { } row) S.Brightness.ApplyScheduleEntry(row.Entry);
+    }
+
+    private void DuplicateSchedule_Click(object sender, RoutedEventArgs e)
+    {
+        // Se abre como horario nuevo con los datos de este: si se cancela, no queda ninguna copia.
+        if (Item<ScheduleRow>(sender)?.Entry is { } src) OpenSchedule(null, template: src);
     }
 
     private void DeleteSchedule_Click(object sender, RoutedEventArgs e)
     {
-        if (((FrameworkElement)sender).DataContext is not BrightnessScheduleEntry entry) return;
-        B.Schedule.Remove(entry);
+        if (Item<ScheduleRow>(sender) is not { } row) return;
+        B.Schedule.Remove(row.Entry);
         RefreshLists();
+    }
+
+    private void ScheduleEnabled_Click(object sender, RoutedEventArgs e)
+    {
+        var row = Item<ScheduleRow>(sender);
+        RefreshLists();
+        if (row is not null) S.Brightness.ReevaluateSchedule(row.Entry.Id);
+    }
+
+    private void ScheduleSwitch_Click(object sender, RoutedEventArgs e)
+    {
+        RefreshLists();
+        S.Brightness.ReevaluateSchedule();
     }
 }

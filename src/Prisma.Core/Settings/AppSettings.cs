@@ -48,7 +48,28 @@ public sealed class BrightnessSettings
     public List<string> HiddenMonitors { get; set; } = new();
 }
 
-public sealed class BrightnessPreset
+/// <summary>Brillo a aplicar: el mismo para todos (Global) o por monitor (PerMonitor tiene prioridad).</summary>
+public interface IBrightnessValues
+{
+    int? Global { get; set; }
+    Dictionary<string, int> PerMonitor { get; set; }
+}
+
+public static class BrightnessValuesExtensions
+{
+    public static int? ValueFor(this IBrightnessValues v, string monitorId) =>
+        v.PerMonitor.TryGetValue(monitorId, out var x) ? x : v.Global;
+
+    public static bool HasValues(this IBrightnessValues v) => v.Global is not null || v.PerMonitor.Count > 0;
+
+    public static void CopyValuesFrom(this IBrightnessValues target, IBrightnessValues source)
+    {
+        target.Global = source.Global;
+        target.PerMonitor = new Dictionary<string, int>(source.PerMonitor);
+    }
+}
+
+public sealed class BrightnessPreset : IBrightnessValues
 {
     public string Name { get; set; } = "Preset";
     /// <summary>Valor para todos los monitores que no tengan valor propio.</summary>
@@ -57,15 +78,34 @@ public sealed class BrightnessPreset
     public Dictionary<string, int> PerMonitor { get; set; } = new();
     public string? Hotkey { get; set; }
 
-    public int? ValueFor(string monitorId) =>
-        PerMonitor.TryGetValue(monitorId, out var v) ? v : Global;
+    public int? ValueFor(string monitorId) => BrightnessValuesExtensions.ValueFor(this, monitorId);
 }
 
-public sealed class BrightnessScheduleEntry
+public enum ScheduleTarget
 {
+    /// <summary>Aplica un nivel guardado (por nombre).</summary>
+    Preset,
+    /// <summary>Aplica el brillo guardado en el propio horario.</summary>
+    Custom,
+}
+
+public sealed class BrightnessScheduleEntry : IBrightnessValues
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public bool Enabled { get; set; } = true;
     /// <summary>HH:mm</summary>
     public string Time { get; set; } = "08:00";
+    /// <summary>Días en que corre. Vacío = todos los días.</summary>
+    public List<DayOfWeek> Days { get; set; } = new();
+    public ScheduleTarget Target { get; set; } = ScheduleTarget.Preset;
+    /// <summary>Nombre del nivel (si Target = Preset).</summary>
     public string Preset { get; set; } = "";
+    /// <summary>Si Target = Custom.</summary>
+    public int? Global { get; set; }
+    /// <summary>Si Target = Custom.</summary>
+    public Dictionary<string, int> PerMonitor { get; set; } = new();
+
+    public bool RunsOn(DayOfWeek day) => Days.Count == 0 || Days.Contains(day);
 }
 
 public sealed class ColorPickerSettings
