@@ -9,6 +9,6 @@
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
     <!-- URL del repo de GitHub (sin barra final). Se usa para el botón "Reportar en GitHub". -->
-    <RepositoryUrl>https://github.com/lucasgiusiano/UnifyApp</RepositoryUrl>
+    <RepositoryUrl>https://github.com/lucasgiusiano/Prisma</RepositoryUrl>
   </PropertyGroup>
 </Project>

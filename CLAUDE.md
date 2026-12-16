@@ -1,6 +1,6 @@
 # Prisma
 
-App de bandeja para Windows 11 (WPF, .NET 10, x64) que reemplaza a TranslucentTB, Twinkle Tray, SoundSwitch, EarTrumpet y tres PowerToys. El repo se llama UnifyApp; el producto, Prisma.
+App de bandeja para Windows 11 (WPF, .NET 10, x64) que reemplaza a TranslucentTB, Twinkle Tray, SoundSwitch, EarTrumpet y tres PowerToys. El repo se llamaba UnifyApp: la carpeta local puede conservar ese nombre.
 
 **Antes de tocar código, leé [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md)**: tiene el mapa «quiero cambiar X → archivo Y», los flujos, las decisiones con su porqué y los pendientes conocidos.
 
