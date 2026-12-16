@@ -8,6 +8,7 @@ using Prisma.App.Interop;
 using Prisma.App.Services;
 using Prisma.App.UI.Mixer;
 using Prisma.Core.Audio;
+using Prisma.Core.Brightness;
 using Prisma.Core.Settings;
 
 namespace Prisma.App.UI;
@@ -31,6 +32,9 @@ public partial class FlyoutWindow : Window
         _mixer = new MixerController(S.Mixer, S.Audio, S.Settings.App.Audio);
         AudioSection.DataContext = _mixer;
 
+        S.Brightness.StateChanged += () => { if (IsVisible) RefreshBrightness(); };
+        S.Audio.DefaultChanged += () => { if (IsVisible) RefreshAudio(); }; // también avisa si cambió la lista
+
         Deactivated += (_, _) => HideFlyout();
         PreviewKeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Escape) HideFlyout(); };
         SizeChanged += (_, _) => { if (IsVisible) Reposition(); }; // al desplegar secciones, mantener el panel pegado a la barra
@@ -52,8 +56,7 @@ public partial class FlyoutWindow : Window
     private void Refresh()
     {
         NoMonitors.Visibility = S.Brightness.Monitors.Any(m => m.IsSupported) ? Visibility.Collapsed : Visibility.Visible;
-        PresetList.ItemsSource = null;
-        PresetList.ItemsSource = S.Settings.App.Brightness.Presets;
+        RefreshBrightness(force: true);
         HistoryPanel.Visibility = S.ColorPicker.History.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
         TaskbarTile.IsChecked = S.Taskbar.IsRunning;
@@ -68,6 +71,46 @@ public partial class FlyoutWindow : Window
         IssueBanner.Visibility = issue is null ? Visibility.Collapsed : Visibility.Visible;
         IssueText.Text = "La barra no se está aplicando bien (posible cambio de Windows). Ver reporte.";
     }
+
+    // ------------------------------------------------------------------ brillo
+
+    private sealed record PresetChip(BrightnessPreset Preset, bool IsCurrent);
+
+    /// <summary>Marca el nivel que coincide con el brillo actual y muestra el horario vigente y el próximo.</summary>
+    /// <param name="force">Rearma los botones aunque no haya cambios (el clic ya alteró su estado marcado).</param>
+    private void RefreshBrightness(bool force = false)
+    {
+        var b = S.Settings.App.Brightness;
+        var current = S.Brightness.CurrentPreset();
+        var chips = b.Presets.Select(p => new PresetChip(p, p == current)).ToList();
+        if (force || PresetList.ItemsSource is not List<PresetChip> old || !old.SequenceEqual(chips)) PresetList.ItemsSource = chips;
+
+        var now = DateTime.Now;
+        var active = S.Brightness.ActiveSchedule(now);
+        var next = b.ScheduleEnabled ? BrightnessSchedule.NextAfter(b.Schedule, now) : null;
+        var text = new List<string>();
+        var tip = new List<string>();
+        if (active is not null)
+        {
+            text.Add(ShortLabel(active.Entry));
+            tip.Add($"Horario vigente: {ShortLabel(active.Entry)}, desde las {active.Entry.Time}{BrightnessSchedule.DayHint(active.At, now)}");
+        }
+        if (next is not null)
+        {
+            // Dentro de las próximas 24 h la hora sola ya es clara.
+            var day = next.At - now < TimeSpan.FromDays(1) ? "" : BrightnessSchedule.DayHint(next.At, now);
+            text.Add($"{ShortLabel(next.Entry)} a las {next.Entry.Time}{day}");
+            tip.Add($"Próximo: {ShortLabel(next.Entry)}, a las {next.Entry.Time}{BrightnessSchedule.DayHint(next.At, now)}");
+        }
+        ScheduleText.Text = string.Join(" · ", text);
+        ScheduleText.ToolTip = string.Join("\n", tip);
+        ScheduleText.Visibility = text.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private static string ShortLabel(BrightnessScheduleEntry e) =>
+        e.Target == ScheduleTarget.Preset ? e.Preset
+        : e.PerMonitor.Count == 0 && e.Global is { } g ? $"Brillo al {g}%"
+        : "Brillo propio";
 
     // ------------------------------------------------------------------ diseño (todo junto / pestañas)
 
@@ -295,7 +338,9 @@ public partial class FlyoutWindow : Window
 
     private void Preset_Click(object sender, RoutedEventArgs e)
     {
-        if (((FrameworkElement)sender).DataContext is BrightnessPreset p) S.Brightness.ApplyPreset(p);
+        if (((FrameworkElement)sender).DataContext is not PresetChip chip) return;
+        S.Brightness.ApplyPreset(chip.Preset);
+        RefreshBrightness(force: true);
     }
 
     private void Color_Click(object sender, RoutedEventArgs e) { HideFlyout(); _ = S.ColorPicker.PickAsync(); }
@@ -317,7 +362,11 @@ public partial class FlyoutWindow : Window
     {
         if (((FrameworkElement)sender).DataContext is string hex)
         {
-            S.ColorPicker.Copy(hex);
+            if (!S.ColorPicker.Copy(hex))
+            {
+                S.Osd.ShowMessage("\uE7BA", Tools.ClipboardHelper.FailedMessage);
+                return;
+            }
             S.Osd.ShowMessage("", $"{S.ColorPicker.Format(hex)} copiado", new System.Windows.Media.BrushConverter().ConvertFromString(hex) as System.Windows.Media.Brush);
         }
     }

@@ -7,7 +7,7 @@
 | Módulo | Reemplaza a | Cómo funciona |
 |---|---|---|
 | **Barra de tareas** | TranslucentTB | Estados por monitor (escritorio, ventana visible, maximizada, Inicio, búsqueda, vista de tareas, ahorro de batería) con `SetWindowCompositionAttribute`. En Windows 11 un TAP nativo (`PrismaExplorerTap.dll`) oculta el fondo XAML de la barra. **Usa el mismo `settings.json` que TranslucentTB** (reglas por app incluidas). |
-| **Brillo** | Twinkle Tray | DDC/CI (`dxva2`) para monitores externos y WMI para la pantalla de notebook. Niveles guardados con atajo, programación por horario y un OSD al usar atajos. |
+| **Brillo** | Twinkle Tray | DDC/CI (`dxva2`) para monitores externos y WMI para la pantalla de notebook. Niveles guardados con atajo, programación por horario y un OSD al usar atajos. El panel marca el nivel que coincide con el brillo actual y muestra el horario vigente y el próximo. |
 | **Audio** | SoundSwitch | Atajo para rotar el dispositivo predeterminado de salida y de entrada entre los que marques (Core Audio + `IPolicyConfig`). Opcional: cambiar también Comunicaciones, saltear desconectados, paso "Silencio", atajo de anterior, atajos directos por dispositivo, cambio automático al conectar, alias, sonido de confirmación, selección desde la bandeja y notificación con íconos Fluent o de Windows. Mezclador por app en el panel (como EarTrumpet): volumen, silencio y medidor de pico por app, mover apps a otro dispositivo y elegir hasta 5 apps fijas. |
 | **Selector de color** | PowerToys Color Picker | Congela la pantalla, lupa con zoom (rueda), copia en HEX/RGB/HSL/HSV/CMYK/Float/Decimal/XAML, historial. |
 | **Extraer texto** | PowerToys Text Extractor | Selección rectangular + `Windows.Media.Ocr` (local). Shift al soltar = una sola línea. |
@@ -24,6 +24,7 @@ Requisitos: Windows 10/11 x64, **.NET 10 SDK**, **Visual Studio 2022** con "Desa
 # Desde "Developer PowerShell for VS 2022", en la raíz del repo:
 .\build.ps1            # compila la DLL nativa y ejecuta la app
 .\build.ps1 -Publish   # deja todo en .\publish
+.\build.ps1 -Install   # publica y reemplaza la copia de %LOCALAPPDATA%\Programs\Prisma
 ```
 
 La CI (`.github/workflows/build.yml`) hace lo mismo en `windows-latest`, corre los tests y sube el artefacto `Prisma-win-x64`. Con un tag `v*` crea un release con el zip.
@@ -31,6 +32,8 @@ La CI (`.github/workflows/build.yml`) hace lo mismo en `windows-latest`, corre l
 > Antes de usarla: cerrá TranslucentTB, Twinkle Tray, SoundSwitch y PowerToys (o desactivá Color Picker / Text Extractor), si no, los atajos y la barra se pisan.
 
 ## Estructura
+
+Detalle, decisiones y pendientes: [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
 
 ```
 src/Prisma.Core/        Lógica pura y testeable (config compatible con TranslucentTB, resolución de estados, reportes, colores)
@@ -65,7 +68,7 @@ La parte frágil es el TAP: depende de nombres internos del XAML de la barra (`T
 | `taskbar.tap_error.*` | Excepción dentro del TAP |
 | `app.crash` | Excepción no controlada en la app |
 
-Cada reporte trae build de Windows (+ el último build donde funcionó), versión de explorer, estado del TAP, las últimas líneas del log, **el volcado del árbol XAML de la barra** (para ver el nombre nuevo del elemento) y una sección "Dónde mirar" con el archivo y la función a tocar. Se notifica **una vez por build de Windows**. Desde *Diagnóstico* se pueden abrir, copiar o convertir en un issue de GitHub (configurar `RepositoryUrl` en `Directory.Build.props` o en la app).
+Cada reporte trae build de Windows (+ el último build donde funcionó), versión de explorer, estado del TAP, las últimas líneas del log, **el volcado del árbol XAML de la barra** (para ver el nombre nuevo del elemento) y una sección "Dónde mirar" con el archivo y la función a tocar. Se notifica **una vez por build de Windows**. Desde *Diagnóstico* se pueden abrir, copiar o convertir en un issue de GitHub (la URL sale de `RepositoryUrl` en `Directory.Build.props` y se puede cambiar en la app).
 
 ## Limitaciones conocidas
 

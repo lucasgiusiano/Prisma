@@ -13,8 +13,8 @@ public partial class HomePage : UserControl
     public HomePage()
     {
         InitializeComponent();
-        Loaded += (_, _) => { S.Taskbar.StateChanged += Refresh; S.Audio.DefaultChanged += Refresh; Refresh(); };
-        Unloaded += (_, _) => { S.Taskbar.StateChanged -= Refresh; S.Audio.DefaultChanged -= Refresh; };
+        Loaded += (_, _) => { S.Taskbar.StateChanged += Refresh; S.Audio.DefaultChanged += Refresh; S.Brightness.StateChanged += Refresh; S.Awake.Changed += Refresh; Refresh(); };
+        Unloaded += (_, _) => { S.Taskbar.StateChanged -= Refresh; S.Audio.DefaultChanged -= Refresh; S.Brightness.StateChanged -= Refresh; S.Awake.Changed -= Refresh; };
     }
 
     private void Refresh()

@@ -13,8 +13,8 @@ public sealed class ColorPickerService
 
     public ObservableCollection<string> History { get; }
 
-    /// <summary>(color, texto copiado)</summary>
-    public event Action<Rgb, string>? ColorPicked;
+    /// <summary>(color, texto, si se pudo copiar; null = no se pidió copiar)</summary>
+    public event Action<Rgb, string, bool?>? ColorPicked;
 
     public ColorPickerService(ColorPickerSettings settings)
     {
@@ -32,9 +32,9 @@ public sealed class ColorPickerService
         AddToHistory(color);
 
         var text = ColorFormats.Get(_settings.DefaultFormat).Format(color);
-        if (copy) ClipboardHelper.SetText(text);
+        bool? copied = copy ? ClipboardHelper.SetText(text) : null;
         Log.Info($"Color elegido: {color.Hex}");
-        ColorPicked?.Invoke(color, text);
+        ColorPicked?.Invoke(color, text, copied);
         return color;
     }
 
@@ -56,5 +56,5 @@ public sealed class ColorPickerService
     public string Format(string hex, string? format = null) =>
         Rgb.TryParseHex(hex, out var c) ? ColorFormats.Get(format ?? _settings.DefaultFormat).Format(c) : hex;
 
-    public void Copy(string hex, string? format = null) => ClipboardHelper.SetText(Format(hex, format));
+    public bool Copy(string hex, string? format = null) => ClipboardHelper.SetText(Format(hex, format));
 }

@@ -13,6 +13,7 @@ public sealed class HostWindow : IDisposable
     public const string Title = "PrismaHost";
     public const int WM_TRAY = Native.WM_APP + 100;
     public const int WM_SHOW_SETTINGS = Native.WM_APP + 200;
+    public const int WM_EXIT = Native.WM_APP + 201;
 
     private readonly HwndSource _source;
     private readonly uint _taskbarCreatedMsg;
@@ -27,6 +28,7 @@ public sealed class HostWindow : IDisposable
     public event Action? PowerChanged;
     public event Action? SettingChanged;
     public event Action? ShowSettingsRequested;
+    public event Action? ExitRequested;
 
     public HostWindow()
     {
@@ -81,6 +83,10 @@ public sealed class HostWindow : IDisposable
                     break;
                 case WM_SHOW_SETTINGS:
                     ShowSettingsRequested?.Invoke();
+                    handled = true;
+                    break;
+                case WM_EXIT:
+                    ExitRequested?.Invoke();
                     handled = true;
                     break;
                 case Native.WM_DISPLAYCHANGE:

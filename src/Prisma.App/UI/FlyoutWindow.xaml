@@ -187,7 +187,11 @@
                 <StackPanel>
                     <!-- ============================== brillo -->
                     <StackPanel x:Name="BrightnessSection" Margin="16,6,16,4">
-                        <TextBlock Text="Brillo" Style="{StaticResource Caption}" Margin="0,0,0,6" />
+                        <DockPanel Margin="0,0,0,6">
+                            <TextBlock Text="Brillo" Style="{StaticResource Caption}" />
+                            <TextBlock x:Name="ScheduleText" Style="{StaticResource Caption}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                       HorizontalAlignment="Right" Margin="12,0,0,0" Visibility="Collapsed" />
+                        </DockPanel>
                         <ItemsControl x:Name="MonitorList">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
@@ -219,7 +223,8 @@
                         <ItemsControl x:Name="PresetList" ItemsPanel="{StaticResource WrapItems}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Button Style="{StaticResource Chip}" Content="{Binding Name}" Click="Preset_Click" />
+                                    <ToggleButton Style="{StaticResource ChipToggle}" Content="{Binding Preset.Name}" IsChecked="{Binding IsCurrent, Mode=OneWay}"
+                                                  Click="Preset_Click" />
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>

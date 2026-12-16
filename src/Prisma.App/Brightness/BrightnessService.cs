@@ -39,11 +39,16 @@ public sealed class BrightnessService : IDisposable
     private readonly DispatcherTimer _scheduleTimer;
     private readonly DispatcherTimer _refreshDebounce;
     private string? _lastScheduleKey;
+    private string? _lastPreset;
+    // Último horario que recibió cada monitor (por Id): al reaparecer uno se sabe si se perdió el cambio.
+    private readonly ConcurrentDictionary<string, string> _scheduleByMonitor = new();
     private int _refreshing;
 
     public ObservableCollection<DisplayMonitor> Monitors { get; } = new();
 
     public event Action? MonitorsChanged;
+    /// <summary>Cambió el brillo de algún monitor, o se aplicó un nivel o un horario.</summary>
+    public event Action? StateChanged;
     /// <summary>Se dispara con (promedio, nombre) cuando un atajo cambia el brillo (para el OSD).</summary>
     public event Action<int, string>? HotkeyChanged;
 
@@ -76,19 +81,29 @@ public sealed class BrightnessService : IDisposable
 
     public async Task RefreshAsync()
     {
-        if (Interlocked.Exchange(ref _refreshing, 1) == 1) return;
+        if (Interlocked.Exchange(ref _refreshing, 1) == 1)
+        {
+            ScheduleRefresh(); // ya hay una en curso y puede no haber visto el último cambio
+            return;
+        }
         try
         {
             var found = await Task.Run(Detect);
+            // Los escritores en curso pasan al monitor nuevo: el handle del anterior se libera acá abajo.
+            foreach (var m in found)
+                if (_writers.TryGetValue(m.Id, out var w)) w.Monitor = m;
             foreach (var old in Monitors) Release(old);
             Monitors.Clear();
             foreach (var m in found)
             {
                 m.OnUserChange = Request;
+                m.PropertyChanged += (_, _) => StateChanged?.Invoke();
                 Monitors.Add(m);
             }
             Log.Info($"Brillo: {found.Count} monitor(es): " + string.Join(", ", found.Select(m => $"{m.Name} [{m.BackendLabel}]")));
+            CatchUpSchedule();
             MonitorsChanged?.Invoke();
+            StateChanged?.Invoke();
         }
         catch (Exception ex) { Log.Error("Detección de monitores", ex); }
         finally { _refreshing = 0; }
@@ -195,8 +210,10 @@ public sealed class BrightnessService : IDisposable
 
     // ------------------------------------------------------------------ escritura (última gana, sin bloquear la UI)
 
-    private sealed class Writer
+    private sealed class Writer(DisplayMonitor monitor)
     {
+        /// <summary>Destino actual: cambia cuando se vuelven a detectar los monitores.</summary>
+        public volatile DisplayMonitor Monitor = monitor;
         public int Pending = -1;
         public readonly SemaphoreSlim Signal = new(0, 1);
     }
@@ -206,10 +223,11 @@ public sealed class BrightnessService : IDisposable
         if (!monitor.IsSupported) return;
         var writer = _writers.GetOrAdd(monitor.Id, key =>
         {
-            var w = new Writer();
-            _ = Task.Run(() => WriterLoop(monitor, w));
+            var w = new Writer(monitor);
+            _ = Task.Run(() => WriterLoop(key, w));
             return w;
         });
+        writer.Monitor = monitor;
         Interlocked.Exchange(ref writer.Pending, value);
         if (writer.Signal.CurrentCount == 0)
         {
@@ -217,33 +235,49 @@ public sealed class BrightnessService : IDisposable
         }
     }
 
-    private async Task WriterLoop(DisplayMonitor monitor, Writer writer)
+    private async Task WriterLoop(string id, Writer writer)
     {
         while (true)
         {
             if (!await writer.Signal.WaitAsync(TimeSpan.FromSeconds(10)))
             {
                 // Inactivo: se descarta el writer (si llegan más pedidos se crea otro).
-                _writers.TryRemove(monitor.Id, out _);
+                _writers.TryRemove(id, out _);
                 if (Volatile.Read(ref writer.Pending) < 0) return;
             }
             var v = Interlocked.Exchange(ref writer.Pending, -1);
             if (v < 0) continue;
-            try
-            {
-                switch (monitor.Backend)
-                {
-                    case BrightnessBackend.Ddc:
-                        if (!SetVCPFeature(monitor.PhysicalHandle, VCP_BRIGHTNESS, (uint)Math.Round(v * monitor.MaxValue / 100.0)))
-                            Log.Warn($"SetVCPFeature falló en {monitor.Name} (error {Marshal.GetLastWin32Error()})");
-                        break;
-                    case BrightnessBackend.Wmi:
-                        WmiSet(v);
-                        break;
-                }
-            }
-            catch (Exception ex) { Log.Error($"Brillo {monitor.Name}", ex); }
+            var monitor = writer.Monitor;
+            var ok = Write(monitor, v);
+            // Si justo se volvieron a detectar los monitores, el handle ya no valía: probar con el nuevo.
+            if (!ok && writer.Monitor != monitor) ok = Write(writer.Monitor, v);
+            // No le llegó: si era un horario, se vuelve a intentar en la próxima detección.
+            if (!ok) _scheduleByMonitor.TryRemove(id, out _);
             await Task.Delay(40);
+        }
+    }
+
+    private static bool Write(DisplayMonitor monitor, int value)
+    {
+        try
+        {
+            switch (monitor.Backend)
+            {
+                case BrightnessBackend.Ddc:
+                    if (SetVCPFeature(monitor.PhysicalHandle, VCP_BRIGHTNESS, (uint)Math.Round(value * monitor.MaxValue / 100.0))) return true;
+                    Log.Warn($"SetVCPFeature falló en {monitor.Name} (error {Marshal.GetLastWin32Error()})");
+                    return false;
+                case BrightnessBackend.Wmi:
+                    WmiSet(value);
+                    return true;
+                default:
+                    return false;
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"Brillo {monitor.Name}", ex);
+            return false;
         }
     }
 
@@ -280,7 +314,9 @@ public sealed class BrightnessService : IDisposable
 
     public void ApplyPreset(BrightnessPreset preset, bool fromHotkey = false)
     {
+        _lastPreset = preset.Name; // antes de aplicar: cada monitor que cambia avisa
         ApplyValues(preset);
+        StateChanged?.Invoke();
         Log.Info($"Preset de brillo: {preset.Name}");
         if (fromHotkey && Monitors.Any(m => m.IsSupported))
             HotkeyChanged?.Invoke((int)Monitors.Where(m => m.IsSupported).Average(m => m.Brightness), preset.Name);
@@ -320,6 +356,19 @@ public sealed class BrightnessService : IDisposable
     public BrightnessPreset? FindPreset(string name) =>
         _settings.Presets.FirstOrDefault(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>Horario vigente, o null si la programación está apagada.</summary>
+    public ScheduleOccurrence? ActiveSchedule(DateTime now) =>
+        _settings.ScheduleEnabled ? BrightnessSchedule.ActiveAt(_settings.Schedule, now) : null;
+
+    /// <summary>Nivel que coincide con el brillo real de los monitores (null si se ajustó a mano).</summary>
+    public BrightnessPreset? CurrentPreset()
+    {
+        var scheduled = ActiveSchedule(DateTime.Now)?.Entry is { Target: ScheduleTarget.Preset } e ? e.Preset : null;
+        var values = new Dictionary<string, int>();
+        foreach (var m in Monitors.Where(m => m.IsSupported)) values[m.Id] = m.Brightness;
+        return BrightnessSchedule.MatchPreset(_settings.Presets, values, _lastPreset, scheduled);
+    }
+
     /// <summary>Texto corto de un brillo: "Todos al 80%" o "P27FBA 80% · C24F390 60%".</summary>
     public string Describe(IBrightnessValues v)
     {
@@ -348,7 +397,28 @@ public sealed class BrightnessService : IDisposable
         var active = BrightnessSchedule.ActiveAt(_settings.Schedule, DateTime.Now);
         if (active is null || active.Key == _lastScheduleKey) return;
         _lastScheduleKey = active.Key;
+        foreach (var m in Monitors.Where(m => m.IsSupported)) _scheduleByMonitor[m.Id] = active.Key;
         ApplyScheduleEntry(active.Entry);
+        StateChanged?.Invoke(); // aunque el brillo no cambie, cambió el horario vigente
+    }
+
+    /// <summary>
+    /// Aplica el horario vigente solo a los monitores que no lo recibieron (se conectaron o encendieron después).
+    /// Los que ya lo tenían no se tocan: pueden estar ajustados a mano.
+    /// </summary>
+    private void CatchUpSchedule()
+    {
+        if (_lastScheduleKey is not { } key || ActiveSchedule(DateTime.Now) is not { } active || active.Key != key) return;
+        IBrightnessValues? values = active.Entry.Target == ScheduleTarget.Custom ? active.Entry : FindPreset(active.Entry.Preset);
+        if (values is null) return;
+        foreach (var m in Monitors.Where(m => m.IsSupported))
+        {
+            if (_scheduleByMonitor.TryGetValue(m.Id, out var received) && received == key) continue;
+            _scheduleByMonitor[m.Id] = key;
+            if (values.ValueFor(m.Id) is not { } v) continue;
+            Log.Info($"Horario de brillo {active.Entry.Time}: {m.Name} se conectó después, se pone en {v}%");
+            m.Brightness = v;
+        }
     }
 
     public void Dispose()

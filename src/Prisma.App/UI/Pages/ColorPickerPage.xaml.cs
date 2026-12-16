@@ -21,7 +21,7 @@ public partial class ColorPickerPage : UserControl
         Unloaded += (_, _) => S.ColorPicker.ColorPicked -= OnPicked;
     }
 
-    private void OnPicked(Rgb c, string _) { UpdateEmpty(); ShowDetail(c.Hex); }
+    private void OnPicked(Rgb c, string text, bool? copied) { UpdateEmpty(); ShowDetail(c.Hex); }
 
     private void UpdateEmpty() =>
         EmptyText.Visibility = S.ColorPicker.History.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -52,7 +52,11 @@ public partial class ColorPickerPage : UserControl
     {
         if (((FrameworkElement)sender).DataContext is FormatRow row)
         {
-            Tools.ClipboardHelper.SetText(row.Value);
+            if (!Tools.ClipboardHelper.SetText(row.Value))
+            {
+                S.Osd.ShowMessage("\uE7BA", Tools.ClipboardHelper.FailedMessage);
+                return;
+            }
             S.Osd.ShowMessage("", $"{row.Value} copiado");
         }
     }

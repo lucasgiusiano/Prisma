@@ -1,0 +1,196 @@
+# Arquitectura de Prisma
+
+Guía para empezar a trabajar rápido en el proyecto. Qué hace cada módulo para el usuario está en el [README](../README.md); las reglas de trabajo, en [CLAUDE.md](../CLAUDE.md).
+
+Última revisión completa: 2026-12-16.
+
+- [Vista general](#vista-general)
+- [Mapa: quiero cambiar…](#mapa-quiero-cambiar)
+- [Servicios y eventos](#servicios-y-eventos)
+- [Flujos](#flujos)
+- [Decisiones](#decisiones)
+- [Pendientes](#pendientes)
+
+## Vista general
+
+```
+Prisma.exe (WPF, un proceso, casi todo en el hilo de la UI)
+│
+├─ App.xaml.cs ── instancia única, captura de errores
+│   └─ AppServices ── crea y conecta todo; bandeja, atajos, avisos
+│       ├─ SettingsService ── settings.json + taskbar.json
+│       ├─ ReportService ──── reportes Markdown de diagnóstico
+│       ├─ HostWindow ─────── ventana oculta que recibe los mensajes de Windows
+│       │   ├─ HotkeyManager ─ atajos globales
+│       │   └─ TrayIcon ────── ícono de la bandeja
+│       ├─ TaskbarService ─── estado de la barra ── TapClient ─┐
+│       ├─ BrightnessService  DDC/CI + WMI, niveles, horarios  │ PostMessage /
+│       ├─ AudioService ───── dispositivo predeterminado       │ WM_COPYDATA
+│       ├─ MixerService ───── volumen por app                  │
+│       └─ ColorPicker · TextExtractor · Awake                 │
+│                                                              ▼
+│                              explorer.exe ── PrismaExplorerTap.dll (C++/WinRT)
+│
+└─ Prisma.Core.dll ── lógica pura, sin Windows: la única parte con tests
+```
+
+| Proyecto | Qué contiene |
+|---|---|
+| `src/Prisma.Core` | Modelos de configuración y cálculos puros |
+| `src/Prisma.App` | Servicios, interop y UI |
+| `native/ExplorerTap` | DLL que se inyecta en explorer para modificar el XAML de la barra |
+| `tests/Prisma.Core.Tests` | xUnit, todo en `CoreTests.cs` |
+
+| Datos en disco | Contenido |
+|---|---|
+| `%APPDATA%\Prisma\settings.json` | Toda la configuración menos la barra |
+| `%APPDATA%\Prisma\taskbar.json` | La barra, con el formato de TranslucentTB. Se recarga solo si se edita a mano |
+| `%LOCALAPPDATA%\Prisma\logs`, `reports`, `tap` | Log, reportes y copia de la DLL que se inyecta |
+
+## Mapa: quiero cambiar…
+
+Rutas relativas a `src/Prisma.App`, salvo las que empiezan con `Core/` (`src/Prisma.Core`) o `native/`.
+
+| Quiero cambiar… | Archivo |
+|---|---|
+| **General** | |
+| Arranque, instancia única, errores no controlados | `App.xaml.cs` |
+| Qué servicio se conecta con cuál, registro de atajos, menú de clic derecho, tooltip | `Services/AppServices.cs` |
+| Una opción de configuración | `Core/Settings/AppSettings.cs` (audio: `AudioSettings.cs`) y su página en `UI/Pages/` |
+| Cómo se guarda o se detectan cambios | `Services/SettingsService.cs`, `Core/Settings/JsonStore.cs` |
+| Inicio con Windows | `Services/AutoStart.cs` |
+| Publicar e instalar | `build.ps1` |
+| Parseo de atajos y conflictos | `Interop/HotkeyManager.cs`, `Interop/KnownShortcuts.cs`, `UI/Controls/HotkeyBox.cs` |
+| P/Invoke de Win32 | `Interop/Native.cs` |
+| **Panel rápido (clic izquierdo)** | |
+| Diseño, pestañas, posición, botones | `UI/FlyoutWindow.xaml` y `.xaml.cs` |
+| Nivel resaltado y texto del horario | `FlyoutWindow.RefreshBrightness` → `BrightnessService.CurrentPreset` → `BrightnessSchedule.MatchPreset` |
+| Filas del mezclador | `UI/Mixer/MixerController.cs`, `MixerViewModels.cs` |
+| **Configuración** | |
+| Ventana y navegación | `UI/SettingsWindow.xaml.cs` (diccionario `_pages`) |
+| Estilos, colores, plantillas | `UI/Theme.xaml` |
+| Fila de ajuste (ícono + título + control) | `UI/Controls/SettingRow.cs` |
+| **Avisos en pantalla** | |
+| Píldora de brillo / «copiado» | `UI/OsdWindow.cs` |
+| Aviso de cambio de dispositivo | `UI/DeviceToastWindow.cs` |
+| **Brillo** | |
+| Detección, lectura y escritura | `Brightness/BrightnessService.cs`, `DisplayMonitor.cs`, `DisplayConfig.cs` (nombres) |
+| Qué horario toca y cuál sigue | `Core/Brightness/BrightnessSchedule.cs` |
+| Editores de nivel y horario | `UI/PresetEditorWindow`, `UI/ScheduleEditorWindow`, `UI/Controls/LevelEditor` |
+| **Audio** | |
+| Listar y cambiar dispositivos, paso «Silencio» | `Audio/AudioService.cs` |
+| Orden de la rotación | `Core/Audio/AudioRotation.cs` |
+| Volumen por app, mover apps | `Audio/MixerService.cs` |
+| Apps fijadas, identidad de una app | `Core/Audio/MixerArrangement.cs` |
+| Interfaces COM | `Audio/CoreAudio.cs` |
+| **Barra de tareas** | |
+| Qué estado corresponde (prioridades y reglas) | `Core/Taskbar/TaskbarStateResolver.cs` |
+| Qué ventanas cuentan | `Taskbar/WindowTracker.cs` |
+| Aplicar el efecto | `Taskbar/TaskbarService.cs` |
+| Inyección, salud, modo seguro | `Taskbar/TapClient.cs` |
+| Elementos XAML dentro de explorer | `native/ExplorerTap/ExplorerTap.cpp` |
+| **Herramientas** | |
+| Captura, lupa y selección | `Capture/ScreenCapture.cs`, `Capture/OverlaySession.cs` |
+| Color, OCR, mantener despierto | `Tools/*Service.cs` |
+| Formatos de color | `Core/Colors/ColorFormats.cs` |
+| **Diagnóstico** | `Services/ReportService.cs`, `Core/Diagnostics/Report.cs` |
+
+### Agregar un módulo nuevo
+
+1. Configuración en `Core/Settings`, colgada de `AppSettings` y con valores por defecto.
+2. Servicio en su carpeta. Se crea en el constructor de `AppServices`, se conecta en `StartAsync` y se libera en `Dispose`.
+3. Atajos en `AppServices.RegisterHotkeys`.
+4. Página en `UI/Pages`, registrada en `_pages` y en la lista `Nav` de `SettingsWindow.xaml`.
+5. Si corresponde: sección en el panel, opción en el menú de la bandeja y tarjeta en `HomePage`.
+
+## Servicios y eventos
+
+Los avisos entre partes son eventos de C# comunes. Quien muestra estado en pantalla se suscribe a estos:
+
+| Servicio | Evento | Cuándo |
+|---|---|---|
+| `SettingsService` | `AppChanged` / `TaskbarChanged` | Se guardó un cambio / cambió la barra (también desde el disco) |
+| `BrightnessService` | `StateChanged` | Cambió el brillo, los monitores o el horario vigente |
+| | `MonitorsChanged` | Se volvió a detectar la lista |
+| | `HotkeyChanged` | Un atajo cambió el brillo (para el aviso en pantalla) |
+| `AudioService` | `DevicesChanged` / `DefaultChanged` | Cambió la lista / el predeterminado o el paso «Silencio» |
+| | `Switched` / `Failed` | Prisma cambió de dispositivo / no pudo |
+| `TaskbarService` | `StateChanged` | Cambió el estado de la barra o del TAP |
+| `AwakeService` | `Changed` | Se activó, se apagó, o cada 30 s mientras está activo |
+| `HotkeyManager` | `Changed` | Se volvieron a registrar los atajos |
+| `ReportService` | `ReportCreated` | Reporte nuevo o repetido |
+
+`MixerService` no tiene eventos: `MixerController` lo consulta cada 1,5 s y solo con el panel abierto.
+
+## Flujos
+
+**Guardar configuración.** La UI edita los objetos directamente por binding. `Flush()` serializa, compara con el último JSON y, si cambió, guarda y dispara `AppChanged`, que vuelve a registrar los atajos. Con la ventana de configuración abierta se llama cada 700 ms; también al cerrar el panel y al salir.
+
+**Brillo.** El slider cambia `DisplayMonitor.Brightness` → `Request` → un escritor por monitor en segundo plano. Si llegan varios valores seguidos solo se manda el último, porque DDC/CI es lento. Al volver a detectar los monitores, los escritores en curso pasan al monitor nuevo, porque el handle anterior se libera.
+
+**Horarios.** Un timer de 30 s busca el último horario que ya pasó (hasta una semana atrás). Cada ejecución tiene una clave (id + fecha) y se aplica **una sola vez**. Por eso un ajuste manual dura hasta el próximo horario, y por eso al reiniciar Prisma se aplica de nuevo el vigente. `_scheduleByMonitor` recuerda qué horario recibió cada monitor: si uno se conecta después, o no aceptó el cambio, `CatchUpSchedule` lo pone al día en la siguiente detección sin tocar a los demás.
+
+**Nivel resaltado en el panel.** Se deduce del brillo real, con 1 punto de tolerancia. No indica el último botón tocado. Si dos niveles coinciden, gana el último aplicado y después el del horario.
+
+**Instalar.** `build.ps1 -Install` publica, le pide a Prisma que se cierre (`Prisma.exe --exit` → `WM_EXIT` a la ventana oculta; si no responde en 5 s, lo termina), reemplaza la carpeta instalada y lo abre. Si la copia falla, vuelve la versión anterior.
+
+**Barra de tareas.** Hooks de eventos de ventanas → espera de 40 ms → `Evaluate` arma la lista de ventanas por monitor → `TaskbarStateResolver` elige la apariencia → se aplica el acento y se le mandan los flags al TAP. Cada 1,5 s se reaplica, porque explorer a veces lo resetea.
+
+**TAP.** `TapClient` copia la DLL a `%LOCALAPPDATA%\Prisma\tap` y la carga en explorer con `InitializeXamlDiagnosticsEx`. La DLL responde HELLO por `WM_COPYDATA` y después informa cuántos elementos encontró. Si falta alguno, se genera un reporte con el árbol XAML. Si Prisma se cierra, la DLL lo detecta y restaura la barra.
+
+**Audio.** Core Audio avisa en un hilo del sistema; se pasa al de la UI con una espera de 400 ms. El cambio de predeterminado usa `IPolicyConfig`.
+
+## Decisiones
+
+| Decisión | Por qué |
+|---|---|
+| Un solo exe con todo, sin plugins | Reemplazar varias apps residentes por una, con una única configuración |
+| `Prisma.Core` separado y sin dependencias de Windows | Es lo que se puede testear sin hardware ni sesión gráfica |
+| Sin DI ni MVVM: `AppServices` a mano y code-behind | La app es chica; alcanza con un punto de composición |
+| Configuración editada por referencia y comparada por JSON | Evita notificaciones de cambio en cada propiedad |
+| `Shell_NotifyIcon` directo | No sumar WinForms solo por el ícono |
+| `taskbar.json` idéntico al de TranslucentTB | Importar la configuración existente y seguir usando su documentación |
+| TAP dentro de explorer | En Windows 11 el fondo XAML de la barra tapa el efecto de `SetWindowCompositionAttribute`; hay que ocultarlo desde adentro |
+| Desenfoque con un `AcrylicBrush` en el XAML (TAP v2) | Los acentos Blur y Acrylic de Win32 se ven negros sobre la barra (verificado en el build 26300) |
+| Inyectar una copia de la DLL, con hash en el nombre | explorer la deja bloqueada; así se puede actualizar la app |
+| Modo seguro tras 3 caídas de explorer en 2 minutos | No dejar inutilizable el escritorio si Windows cambia |
+| Reportes que se notifican una vez por build de Windows | La parte frágil depende de detalles internos de Windows; avisa sin molestar en cada arranque |
+| Interfaces no documentadas para el audio (`IPolicyConfig`, `AudioPolicyConfig`) | No hay API pública. Si falta la segunda, solo se oculta «Reproducir en» |
+| El mezclador consulta en vez de suscribirse | Sin costo con el panel cerrado y sin callbacks COM por sesión |
+| Apps identificadas por exe o familia de paquete | La ruta cambia con cada versión (Discord, apps de la Store) |
+| Los horarios apuntan a niveles por nombre | Es legible en el JSON; al renombrar un nivel se actualizan, y al borrarlo pasan a brillo propio |
+| El ajuste manual no pausa la programación | El próximo horario siempre manda. Confirmado por el usuario el 2026-12-16 |
+| El panel resalta el nivel según el brillo real | Marcar «Tarde» con otro brillo en pantalla sería engañoso |
+| Un monitor que reaparece solo recibe el horario si se lo perdió | Reaplicarlo siempre pisaría un ajuste manual en cada reconexión breve |
+| Solo tema oscuro | Un único juego de estilos |
+
+## Pendientes
+
+Relevamiento del 2026-12-16, hecho leyendo el código y el log. Sale de leer el código: nada de esto se reprodujo. Los números no se reutilizan; los que faltan ya se resolvieron.
+
+### Para corregir
+
+| # | Problema | Dónde |
+|---|---|---|
+| C6 | Cerrar Prisma en el paso «Silencio» deja el dispositivo silenciado y al volver no lo recuerda | `AudioService.Dispose` |
+| C7 | «Silencio» sigue marcado aunque se quite el silencio desde el propio panel o desde Windows | `AudioService.IsMuteStepActive` |
+| C8 | Cambiar «Mantener la pantalla encendida» no afecta a una sesión ya activa | `AwakePage`, `AwakeService` |
+| C10 | Si `settings.json` está corrupto se vuelve a los valores por defecto sin avisar (queda una copia `.broken`) | `JsonStore.LoadOrCreate` |
+| C11 | Si `.signatures.json` está corrupto, el arranque falla y queda un proceso sin ícono que bloquea los siguientes | `ReportStore`, `App.OnStartup` |
+| C12 | Si falla la captura de pantalla, el selector de color y el OCR no vuelven a abrir hasta reiniciar | `OverlaySession.RunAsync` |
+| C13 | Ejecutar una versión de desarrollo deja el inicio de Windows apuntando a ella | `AutoStart.Apply` |
+| C14 | `HiddenMonitors` existe en la configuración pero nadie la usa | `AppSettings`: implementar (A3) o borrar |
+
+### Para agregar
+
+| # | Idea |
+|---|---|
+| A2 | Niveles de brillo en el menú de clic derecho, como ya están los dispositivos de audio |
+| A3 | Ocultar monitores del panel (usa `HiddenMonitors`) |
+| A4 | Rueda del mouse sobre los sliders del panel |
+| A5 | Elegir la duración de «Mantener despierto» desde el panel, y avisar cuando termina |
+| A6 | Transición gradual al cambiar de horario |
+| A7 | Horarios según el amanecer y el atardecer |
+| A8 | Editar las reglas por app de la barra desde la UI (hoy, solo en el JSON) |
+| A9 | Flechas del teclado para mover la lupa de a un píxel |
+| A10 | Subir `Version` en cada entrega: sigue en 0.1.0 y no se distingue qué está instalado |

@@ -6,7 +6,12 @@ namespace Prisma.App.Tools;
 
 internal static class ClipboardHelper
 {
-    /// <summary>El portapapeles puede estar tomado por otra app un instante: reintentar.</summary>
+    public const string FailedMessage = "No se pudo copiar: otra app está usando el portapapeles";
+
+    /// <summary>
+    /// El portapapeles puede estar tomado por otra app un instante: reintentar.
+    /// Devuelve false si no se pudo: hay que avisarlo (<see cref="FailedMessage"/>) en vez de decir «copiado».
+    /// </summary>
     public static bool SetText(string text)
     {
         for (var i = 0; i < 10; i++)

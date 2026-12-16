@@ -146,6 +146,26 @@ public class ColorAndScheduleTests
     }
 
     [Fact]
+    public void MatchPreset_FollowsRealBrightness()
+    {
+        var day = new BrightnessPreset { Name = "Día", Global = 80 };
+        var night = new BrightnessPreset { Name = "Noche", Global = 25, PerMonitor = { ["b"] = 10 } };
+        var evening = new BrightnessPreset { Name = "Tarde", Global = 80 };
+        var empty = new BrightnessPreset { Name = "Vacío" };
+        BrightnessPreset[] all = [empty, day, night, evening];
+        static Dictionary<string, int> Now(int a, int b) => new() { ["a"] = a, ["b"] = b };
+
+        Assert.Same(night, BrightnessSchedule.MatchPreset(all, Now(25, 10)));
+        Assert.Same(night, BrightnessSchedule.MatchPreset(all, Now(26, 10)));   // redondeo del hardware
+        Assert.Null(BrightnessSchedule.MatchPreset(all, Now(25, 40), "Noche")); // ajustado a mano
+        Assert.Null(BrightnessSchedule.MatchPreset(all, new Dictionary<string, int>()));
+        // Mismos valores: gana el preferido (último aplicado, después el del horario).
+        Assert.Same(day, BrightnessSchedule.MatchPreset(all, Now(80, 80)));
+        Assert.Same(evening, BrightnessSchedule.MatchPreset(all, Now(80, 80), null, "tarde"));
+        Assert.Same(day, BrightnessSchedule.MatchPreset(all, Now(80, 80), "Día", "Tarde"));
+    }
+
+    [Fact]
     public void Schedule_OldJsonStillLoads()
     {
         var json = """{ "brightness": { "schedule": [ { "time": "21:30", "preset": "Noche" } ] } }""";

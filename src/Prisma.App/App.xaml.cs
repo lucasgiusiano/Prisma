@@ -17,11 +17,13 @@ public partial class App : Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         _mutex = new Mutex(true, MutexName, out var isFirst);
-        if (!isFirst)
+        var exitOnly = e.Args.Contains("--exit", StringComparer.OrdinalIgnoreCase); // lo usa build.ps1 -Install
+        if (!isFirst || exitOnly)
         {
-            // Ya hay una instancia: pedirle que muestre la configuración y salir.
+            // Ya hay una instancia: pedirle que muestre la configuración (o que se cierre) y salir.
             var host = Native.FindWindow(null, HostWindow.Title);
-            if (host != IntPtr.Zero) Native.PostMessage(host, HostWindow.WM_SHOW_SETTINGS, IntPtr.Zero, IntPtr.Zero);
+            if (host != IntPtr.Zero)
+                Native.PostMessage(host, exitOnly ? HostWindow.WM_EXIT : HostWindow.WM_SHOW_SETTINGS, IntPtr.Zero, IntPtr.Zero);
             Shutdown();
             return;
         }

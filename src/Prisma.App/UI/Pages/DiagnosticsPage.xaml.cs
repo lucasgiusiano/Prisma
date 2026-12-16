@@ -113,7 +113,11 @@ public partial class DiagnosticsPage : UserControl
     private void Copy_Click(object sender, RoutedEventArgs e)
     {
         if (InfoOf(sender) is not { } r) return;
-        Tools.ClipboardHelper.SetText(File.ReadAllText(r.Path));
+        if (!Tools.ClipboardHelper.SetText(File.ReadAllText(r.Path)))
+        {
+            S.Osd.ShowMessage("\uE7BA", Tools.ClipboardHelper.FailedMessage);
+            return;
+        }
         S.Osd.ShowMessage("", "Reporte copiado (Markdown)");
     }
 

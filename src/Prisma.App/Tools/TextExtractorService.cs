@@ -39,9 +39,10 @@ public sealed class TextExtractorService
                 return null;
             }
 
-            ClipboardHelper.SetText(text);
+            var copied = ClipboardHelper.SetText(text);
             Log.Info($"OCR: {text.Length} caracteres");
-            TextExtracted?.Invoke(text);
+            if (copied) TextExtracted?.Invoke(text);
+            else Failed?.Invoke(ClipboardHelper.FailedMessage);
             return text;
         }
         catch (Exception ex)

@@ -56,6 +56,35 @@ public static class BrightnessSchedule
         return best;
     }
 
+    /// <summary>
+    /// Nivel que coincide con el brillo actual (Id de monitor → 0-100), o null si se ajustó a mano.
+    /// Tolera 1 punto por el redondeo del hardware. Si varios coinciden igual de bien, gana el primero
+    /// de <paramref name="preferred"/>.
+    /// </summary>
+    public static BrightnessPreset? MatchPreset(IEnumerable<BrightnessPreset> presets, IReadOnlyDictionary<string, int> current, params string?[] preferred)
+    {
+        BrightnessPreset? best = null;
+        var bestScore = (Diff: int.MaxValue, Rank: int.MaxValue);
+        foreach (var p in presets)
+        {
+            var diffs = current.Where(m => p.ValueFor(m.Key) is not null).Select(m => Math.Abs(p.ValueFor(m.Key)!.Value - m.Value)).ToList();
+            if (diffs.Count == 0 || diffs.Max() > 1) continue;
+            var rank = Array.FindIndex(preferred, n => p.Name.Equals(n, StringComparison.OrdinalIgnoreCase));
+            var score = (Diff: diffs.Sum(), Rank: rank < 0 ? int.MaxValue : rank);
+            if (best is null || score.CompareTo(bestScore) < 0) (best, bestScore) = (p, score);
+        }
+        return best;
+    }
+
+    /// <summary>Aclaración del día respecto de hoy: "", " de ayer", " de mañana" o " del lunes".</summary>
+    public static string DayHint(DateTime at, DateTime now) => (at.Date - now.Date).Days switch
+    {
+        0 => "",
+        -1 => " de ayer",
+        1 => " de mañana",
+        _ => " del " + at.ToString("dddd", CultureInfo.GetCultureInfo("es-ES")),
+    };
+
     private static readonly string[] Short = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 
     public static string DescribeDays(IReadOnlyCollection<DayOfWeek> days)

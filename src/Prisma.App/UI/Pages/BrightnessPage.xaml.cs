@@ -17,8 +17,25 @@ public partial class BrightnessPage : UserControl
         InitializeComponent();
         DataContext = B;
         MonitorList.ItemsSource = S.Brightness.Monitors;
-        Loaded += (_, _) => { S.Brightness.MonitorsChanged += OnMonitorsChanged; OnMonitorsChanged(); };
-        Unloaded += (_, _) => S.Brightness.MonitorsChanged -= OnMonitorsChanged;
+        Loaded += (_, _) =>
+        {
+            S.Brightness.MonitorsChanged += OnMonitorsChanged;
+            S.Brightness.StateChanged += OnStateChanged;
+            OnMonitorsChanged();
+        };
+        Unloaded += (_, _) =>
+        {
+            S.Brightness.MonitorsChanged -= OnMonitorsChanged;
+            S.Brightness.StateChanged -= OnStateChanged;
+        };
+    }
+
+    private string? _shownSchedule;
+
+    /// <summary>Empezó otro horario con la página abierta. El aviso llega también con cada paso de un slider: ahí no se rearma nada.</summary>
+    private void OnStateChanged()
+    {
+        if (S.Brightness.ActiveSchedule(DateTime.Now)?.Key != _shownSchedule) RefreshLists();
     }
 
     private void OnMonitorsChanged()
@@ -53,7 +70,8 @@ public partial class BrightnessPage : UserControl
         NoPresets.Visibility = B.Presets.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
         var now = DateTime.Now;
-        var active = B.ScheduleEnabled ? BrightnessSchedule.ActiveAt(B.Schedule, now) : null;
+        var active = S.Brightness.ActiveSchedule(now);
+        _shownSchedule = active?.Key;
         ScheduleList.ItemsSource = B.Schedule
             .OrderBy(e => BrightnessSchedule.TryParseTime(e.Time, out var t) ? t : TimeOnly.MaxValue)
             .Select(e => new ScheduleRow(e, e.Time, Title(e), Subtitle(e), active?.Entry == e))
@@ -90,20 +108,12 @@ public partial class BrightnessPage : UserControl
             return;
         }
         var parts = new List<string>();
-        if (active is not null) parts.Add($"Vigente: {Short(active.Entry)} (desde las {active.Entry.Time}{DayHint(active.At, now)})");
-        if (next is not null) parts.Add($"Próximo: {Short(next.Entry)} a las {next.Entry.Time}{DayHint(next.At, now)}");
+        if (active is not null) parts.Add($"Vigente: {Short(active.Entry)} (desde las {active.Entry.Time}{BrightnessSchedule.DayHint(active.At, now)})");
+        if (next is not null) parts.Add($"Próximo: {Short(next.Entry)} a las {next.Entry.Time}{BrightnessSchedule.DayHint(next.At, now)}");
         ScheduleStatus.Text = string.Join("   ·   ", parts);
     }
 
     private static string Short(BrightnessScheduleEntry e) => e.Target == ScheduleTarget.Preset ? e.Preset : S.Brightness.Describe(e);
-
-    private static string DayHint(DateTime at, DateTime now) => (at.Date - now.Date).Days switch
-    {
-        0 => "",
-        -1 => " de ayer",
-        1 => " de mañana",
-        _ => " del " + at.ToString("dddd", new System.Globalization.CultureInfo("es-ES")),
-    };
 
     private async void Refresh_Click(object sender, RoutedEventArgs e) => await S.Brightness.RefreshAsync();
 

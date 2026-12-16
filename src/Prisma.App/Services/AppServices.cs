@@ -59,11 +59,16 @@ public sealed class AppServices : IDisposable
         Host.TaskbarCreated += Tray.Show;
         Host.TrayEvent += OnTrayEvent;
         Host.ShowSettingsRequested += () => ShowSettings();
+        Host.ExitRequested += () => Application.Current.Shutdown();
 
         Reports.ReportCreated += OnReportCreated;
         Settings.AppChanged += OnAppSettingsChanged;
 
-        ColorPicker.ColorPicked += (c, text) => Osd.ShowMessage("", $"{text} copiado", HexToBrushConverter.FromRgb(c));
+        ColorPicker.ColorPicked += (c, text, copied) =>
+        {
+            if (copied != false) Osd.ShowMessage("", copied is null ? text : $"{text} copiado", HexToBrushConverter.FromRgb(c));
+            else Osd.ShowMessage("\uE7BA", ClipboardHelper.FailedMessage);
+        };
         TextExtractor.TextExtracted += text =>
         {
             if (Settings.App.TextExtractor.ShowNotification)
