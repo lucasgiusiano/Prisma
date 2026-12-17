@@ -227,8 +227,8 @@ Lo que falta para publicar el MSIX. Cuando estén todos, se habilita la sección
 | # | Qué | Por qué |
 |---|---|---|
 | S1 | Probar el MSIX instalado: que la barra se vuelva transparente con el TAP cargado desde `WindowsApps`, que el inicio con Windows funcione, que tome la configuración de una versión zip anterior y que «Abrir carpeta» muestre los archivos. Después, pasar el Windows App Certification Kit (`appcert.exe`, como administrador) | El código ya está (`packaging/`, `AutoStart`, `TapClient`, `ShellPath`), pero sin instalarlo no se probó |
-| S3 | Enviar a certificación el primer envío (Store ID `9PP3V7G8XRQS`). Ya están cargados el paquete con la identidad real, precio gratis, propiedades, clasificación IARC (Todos / PEGI 3), la ficha en español (`packaging/store/es/`) y las notas para el revisor | La reserva del nombre vence el 2027-03-17 |
-| S4 | Íconos con `targetsize` para la barra de tareas y el menú Inicio | Hoy hay un solo tamaño por logo: Windows los escala. Hace falta generar `resources.pri` con `makepri` |
+| S2 | Enviar a certificación el primer envío (Store ID `9PP3V7G8XRQS`). Ya están cargados el paquete con la identidad real, precio gratis, propiedades, clasificación IARC (Todos / PEGI 3), la ficha en español (`packaging/store/es/`) y las notas para el revisor | La reserva del nombre vence el 2027-03-17 |
+| S3 | Íconos con `targetsize` para la barra de tareas y el menú Inicio | Hoy hay un solo tamaño por logo: Windows los escala. Hace falta generar `resources.pri` con `makepri` |
 
 ### Distribución
 
