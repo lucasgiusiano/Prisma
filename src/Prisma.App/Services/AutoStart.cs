@@ -19,6 +19,8 @@ internal static class AutoStart
     public static void Apply(bool enabled)
     {
         if (AppEnvironment.IsPackaged) { _ = ApplyPackagedAsync(enabled); return; }
+        // Una versión de desarrollo no toca la clave Run: si no, Windows arrancaría esa copia en vez de la instalada.
+        if (AppEnvironment.IsDevBuild) { Log.Info("AutoStart: versión de desarrollo, no se toca el inicio con Windows"); return; }
         try
         {
             using var key = Registry.CurrentUser.OpenSubKey(RunKey, writable: true) ?? Registry.CurrentUser.CreateSubKey(RunKey);

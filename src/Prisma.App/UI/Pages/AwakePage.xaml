@@ -19,7 +19,7 @@
                       SelectedValue="{Binding DefaultMinutes}" />
         </c:SettingRow>
         <c:SettingRow Icon="&#xE7F4;" Title="{l:T 'Mantener la pantalla encendida'}" Description="{l:T 'Si está apagado, solo evita la suspensión; la pantalla se puede apagar.'}">
-            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding KeepDisplayOn}" />
+            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding KeepDisplayOn}" Click="KeepDisplay_Click" />
         </c:SettingRow>
         <c:SettingRow Icon="&#xE765;" Title="{l:T 'Atajo'}">
             <c:HotkeyBox Hotkey="{Binding Hotkey}" />

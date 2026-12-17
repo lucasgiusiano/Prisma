@@ -29,6 +29,19 @@ public static class AppEnvironment
     /// </summary>
     public static bool IsPackaged { get; } = CheckPackaged();
 
+    /// <summary>
+    /// True si el exe está dentro de una copia del repo (bin/ o publish/ de una versión de desarrollo):
+    /// alguna carpeta de arriba tiene Prisma.sln.
+    /// </summary>
+    public static bool IsDevBuild { get; } = CheckDevBuild();
+
+    private static bool CheckDevBuild()
+    {
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+            if (File.Exists(Path.Combine(dir.FullName, "Prisma.sln"))) return true;
+        return false;
+    }
+
     [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
     private static extern int GetCurrentPackageFullName(ref int packageFullNameLength, char[]? packageFullName);
 

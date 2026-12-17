@@ -316,3 +316,37 @@ public class MixerArrangementTests
         Assert.Single(s.KnownApps);
     }
 }
+
+public class CorruptFileTests
+{
+    [Fact]
+    public void BrokenSettingsAreReplacedAndReported()
+    {
+        var dir = Directory.CreateTempSubdirectory("prisma-test-").FullName;
+        try
+        {
+            var path = Path.Combine(dir, "settings.json");
+            File.WriteAllText(path, "{ esto no es json");
+            string? broken = null;
+            var settings = JsonStore.LoadOrCreate(path, () => new AppSettings(), onBroken: p => broken = p);
+            Assert.NotNull(settings);
+            Assert.Equal(path + ".broken", broken);
+            Assert.Equal("{ esto no es json", File.ReadAllText(broken!));
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
+
+    [Fact]
+    public void BrokenReportIndexDoesNotStopStartup()
+    {
+        var dir = Directory.CreateTempSubdirectory("prisma-test-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(dir, ".signatures.json"), "[\"a\", ");
+            var store = new Prisma.Core.Diagnostics.ReportStore(dir);
+            Assert.True(File.Exists(Path.Combine(dir, ".signatures.json.broken")));
+            Assert.True(store.Save(new Prisma.Core.Diagnostics.Report { Kind = "test", Title = "t", Summary = "s" }));
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
+}

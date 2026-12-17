@@ -35,15 +35,21 @@ public sealed class AwakeService : IDisposable
     /// <param name="minutes">0 = indefinido</param>
     public void Start(int minutes)
     {
-        var flags = Native.ExecutionState.Continuous | Native.ExecutionState.SystemRequired;
-        if (_settings.KeepDisplayOn) flags |= Native.ExecutionState.DisplayRequired;
-        Native.SetThreadExecutionState(flags);
-
         IsActive = true;
+        ApplyExecutionState();
         Until = minutes > 0 ? DateTime.Now.AddMinutes(minutes) : null;
         _timer.Start();
         Log.Info(Until is null ? "Mantener despierto: indefinido" : $"Mantener despierto hasta {Until:HH:mm}");
         Changed?.Invoke();
+    }
+
+    /// <summary>Vuelve a pedirle a Windows lo que corresponde, por ejemplo si cambió «Mantener la pantalla encendida» con la sesión activa.</summary>
+    public void ApplyExecutionState()
+    {
+        if (!IsActive) return;
+        var flags = Native.ExecutionState.Continuous | Native.ExecutionState.SystemRequired;
+        if (_settings.KeepDisplayOn) flags |= Native.ExecutionState.DisplayRequired;
+        Native.SetThreadExecutionState(flags);
     }
 
     public void Stop()

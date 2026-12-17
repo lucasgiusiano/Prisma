@@ -48,7 +48,7 @@ Solo hace falta recompilar la DLL nativa si cambia `native/ExplorerTap/`. Fuera 
 
 - La copia en uso está en `%LOCALAPPDATA%\Programs\Prisma` y suele estar abierta. Hay una sola instancia (mutex): si ya corre una, la segunda le pide abrir la configuración y se cierra. **No cierres la del usuario sin preguntar.**
 - Una versión de desarrollo usa la misma configuración (`%APPDATA%\Prisma`) y actúa de verdad sobre los monitores, el audio y explorer.
-- Al arrancar, `AutoStart.Apply` reescribe la clave `Run` con la ruta del exe actual. Después de probar una versión de desarrollo, hay que volver a abrir la instalada para que Windows no arranque la otra.
+- `AutoStart.Apply` reescribe la clave `Run` con la ruta del exe actual, salvo en una versión de desarrollo (`AppEnvironment.IsDevBuild`: el exe está dentro del repo).
 - Log: `%LOCALAPPDATA%\Prisma\logs\prisma.log`. Es lo primero que conviene mirar ante un problema.
 
 ## Convenciones

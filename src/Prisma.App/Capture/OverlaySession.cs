@@ -29,7 +29,14 @@ public sealed class OverlaySession
         if (_active is not null) return Task.FromResult<OverlayResult?>(null);
         var session = new OverlaySession();
         _active = session;
-        session.Open(mode);
+        try { session.Open(mode); }
+        catch (Exception ex)
+        {
+            // Sin esto, _active quedaba ocupado y el selector y el OCR no volvían a abrir hasta reiniciar.
+            Prisma.Core.Diagnostics.Log.Error("No se pudo abrir la captura de pantalla", ex);
+            session.Complete(null);
+            App.Services?.Osd.ShowMessage("\uE7BA", L.T("No se pudo capturar la pantalla"));
+        }
         return session._tcs.Task;
     }
 
@@ -52,7 +59,11 @@ public sealed class OverlaySession
     {
         if (_active != this) return;
         _active = null;
-        foreach (var w in _windows) w.Close();
+        foreach (var w in _windows.ToList())
+        {
+            try { w.Close(); }
+            catch (InvalidOperationException) { } // ya se estaba cerrando
+        }
         _windows.Clear();
         _tcs.TrySetResult(result);
     }
@@ -212,6 +223,13 @@ internal sealed class OverlayWindow : Window
     }
 
     protected override void OnMouseRightButtonUp(MouseButtonEventArgs e) => _session.Complete(null);
+
+    // Si la ventana se cierra por otro camino (Alt+F4, explorer), la sesión termina igual.
+    protected override void OnClosed(EventArgs e)
+    {
+        base.OnClosed(e);
+        _session.Complete(null);
+    }
 
     protected override void OnMouseEnter(MouseEventArgs e)
     {

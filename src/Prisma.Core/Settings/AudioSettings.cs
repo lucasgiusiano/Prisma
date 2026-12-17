@@ -122,6 +122,8 @@ public sealed class AudioFlowSettings
     public string? PreviousHotkey { get; set; }
     /// <summary>Agregar el paso "Silencio" al final de la rotación.</summary>
     public bool MuteStep { get; set; }
+    /// <summary>Dispositivo que Prisma dejó silenciado en el paso "Silencio", para retomarlo al volver a abrir.</summary>
+    public string? MutedDevice { get; set; }
     /// <summary>Ids de los dispositivos marcados, en el orden de la rotación.</summary>
     public List<string> Rotation { get; set; } = new();
 }

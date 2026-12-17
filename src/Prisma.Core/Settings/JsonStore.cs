@@ -16,7 +16,8 @@ public static class JsonStore
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
     };
 
-    public static T LoadOrCreate<T>(string path, Func<T> factory, string? header = null) where T : class
+    /// <param name="onBroken">Si el archivo estaba dañado: recibe la ruta de la copia (.broken), para avisar.</param>
+    public static T LoadOrCreate<T>(string path, Func<T> factory, string? header = null, Action<string>? onBroken = null) where T : class
     {
         try
         {
@@ -27,6 +28,7 @@ public static class JsonStore
         {
             // Archivo corrupto: se guarda una copia y se arranca con valores por defecto.
             File.Copy(path, path + ".broken", overwrite: true);
+            onBroken?.Invoke(path + ".broken");
         }
 
         var value = factory();

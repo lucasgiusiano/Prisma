@@ -91,6 +91,13 @@ public sealed class AudioService : IDisposable
             return;
         }
         Refresh();
+        // Si Prisma se cerró en el paso "Silencio", se retoma: el dispositivo sigue silenciado y el
+        // siguiente atajo lo vuelve a activar. Si mientras tanto cambió algo, ValidateMuteState lo descarta.
+        foreach (var flow in new[] { AudioFlow.Playback, AudioFlow.Recording })
+        {
+            _muted[flow] = _settings.For(flow).MutedDevice;
+            ValidateMuteState(flow);
+        }
         _started = true;
     }
 
@@ -203,7 +210,12 @@ public sealed class AudioService : IDisposable
     public AudioDevice? Find(string? id) => id is null ? null : Devices.FirstOrDefault(d => Same(d.Id, id));
     public string? DefaultId(AudioFlow flow) => _defaults[flow];
     public AudioDevice? Default(AudioFlow flow) => Find(_defaults[flow]);
-    public bool IsMuteStepActive(AudioFlow flow) => _muted[flow] is not null;
+    /// <summary>True si sigue el paso "Silencio". Se revalida: el silencio se puede quitar desde el panel o desde Windows.</summary>
+    public bool IsMuteStepActive(AudioFlow flow)
+    {
+        ValidateMuteState(flow);
+        return _muted[flow] is not null;
+    }
 
     /// <summary>Alias si tiene, si no el nombre de Windows.</summary>
     public string DisplayName(AudioDevice d) =>
@@ -298,7 +310,7 @@ public sealed class AudioService : IDisposable
     {
         var current = _defaults[flow];
         if (current is null || !SetMute(current, true)) return false;
-        _muted[flow] = current;
+        SetMuted(flow, current);
         Log.Info($"Audio: paso Silencio ({(flow == AudioFlow.Playback ? "salida" : "entrada")})");
         Switched?.Invoke(new AudioSwitchInfo(flow, null, source));
         DefaultChanged?.Invoke();
@@ -309,14 +321,20 @@ public sealed class AudioService : IDisposable
     {
         if (_muted[flow] is not { } id) return;
         SetMute(id, false);
-        _muted[flow] = null;
+        SetMuted(flow, null);
+    }
+
+    private void SetMuted(AudioFlow flow, string? id)
+    {
+        _muted[flow] = id;
+        _settings.For(flow).MutedDevice = id;
     }
 
     /// <summary>Si el usuario desmuteó a mano o cambió el predeterminado desde Windows, ya no estamos en "Silencio".</summary>
     private void ValidateMuteState(AudioFlow flow)
     {
         if (_muted[flow] is not { } id) return;
-        if (!Same(_defaults[flow], id) || GetMute(id) != true) _muted[flow] = null;
+        if (!Same(_defaults[flow], id) || GetMute(id) != true) SetMuted(flow, null);
     }
 
     private void AutoSwitch(Dictionary<string, AudioDevice> before, List<AudioDevice> now)

@@ -102,9 +102,23 @@ public sealed class ReportStore
         _dir = directory;
         Directory.CreateDirectory(_dir);
         _indexPath = System.IO.Path.Combine(_dir, ".signatures.json");
-        _signatures = File.Exists(_indexPath)
-            ? JsonSerializer.Deserialize<HashSet<string>>(File.ReadAllText(_indexPath)) ?? new()
-            : new();
+        _signatures = LoadSignatures(_indexPath);
+    }
+
+    /// <summary>
+    /// Firmas de los problemas ya notificados. Si el archivo está dañado se aparta (.broken) y se empieza de
+    /// cero: lo peor que pasa es volver a avisar una vez. Antes, la excepción frenaba el arranque de Prisma.
+    /// </summary>
+    private static HashSet<string> LoadSignatures(string path)
+    {
+        if (!File.Exists(path)) return new();
+        try { return JsonSerializer.Deserialize<HashSet<string>>(File.ReadAllText(path)) ?? new(); }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        {
+            Log.Warn($"Reportes: {System.IO.Path.GetFileName(path)} no se pudo leer ({ex.Message}); se empieza de cero");
+            try { File.Move(path, path + ".broken", overwrite: true); } catch { }
+            return new();
+        }
     }
 
     public string DirectoryPath => _dir;

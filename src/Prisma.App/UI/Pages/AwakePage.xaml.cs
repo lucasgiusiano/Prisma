@@ -28,6 +28,9 @@ public partial class AwakePage : UserControl
         StatusText.Text = S.Awake.Describe();
     }
 
+    // Con una sesión activa, el cambio se aplica en el momento (antes recién en la próxima).
+    private void KeepDisplay_Click(object sender, RoutedEventArgs e) => S.Awake.ApplyExecutionState();
+
     private void Active_Click(object sender, RoutedEventArgs e)
     {
         S.Settings.Flush(); // por si cambió la duración o la pantalla

@@ -68,6 +68,16 @@ public sealed class AppServices : IDisposable
         Reports.ReportCreated += OnReportCreated;
         Settings.AppChanged += OnAppSettingsChanged;
 
+        // Un archivo de configuración dañado se reemplaza por los valores por defecto: hay que decirlo.
+        foreach (var broken in Settings.BrokenFiles)
+        {
+            Log.Warn($"Configuración dañada, se usan los valores por defecto. Copia: {broken}");
+            Notify(L.T("La configuración estaba dañada"),
+                L.F("{0} no se pudo leer y se volvió a los valores por defecto. La copia quedó en {1}. Clic para abrir la carpeta.",
+                    Path.GetFileName(broken[..^".broken".Length]), Path.GetFileName(broken)),
+                TrayIcon.Kind.Warning, () => ReportService.Open(AppEnvironment.DataDir));
+        }
+
         ColorPicker.ColorPicked += (c, text, copied) =>
         {
             if (copied != false) Osd.ShowMessage("", copied is null ? text : L.F("{0} copiado", text), HexToBrushConverter.FromRgb(c));

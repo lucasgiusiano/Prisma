@@ -185,6 +185,9 @@ Los avisos entre partes son eventos de C# comunes. Quien muestra estado en panta
 | Logs, reportes de diagnóstico y textos de los issues quedan en español | Son para el desarrollador, no para el usuario |
 | Idiomas: es, en, pt-BR, fr, de, it. «Automático» cae en inglés si Windows está en otro idioma | Los más usados en Windows con alfabeto latino. Inglés es el más probable de entender |
 | El idioma se aplica al reiniciar | Traducir en caliente exigiría bindings en cada texto; cambiar de idioma es raro |
+| El paso «Silencio» se guarda en la configuración (`MutedDevice`) | Si Prisma se cierra en silencio, al volver lo retoma y el siguiente atajo lo desactiva. Quitar el silencio al salir subiría el volumen de golpe |
+| Una versión de desarrollo (exe dentro de una carpeta con `Prisma.sln`) no toca el inicio con Windows | Antes, probarla dejaba a Windows arrancando esa copia en vez de la instalada |
+| Un archivo dañado no frena el arranque: se aparta como `.broken` y se avisa | La configuración vuelve a los valores por defecto con una notificación; el índice de reportes, sin aviso, porque lo peor es repetir uno. Si el arranque falla igual, Prisma muestra el error y se cierra en vez de quedar vivo sin ícono |
 | Solo tema oscuro | Un único juego de estilos |
 | Licencia MIT | El 2026-12-17 se comparó el código con TranslucentTB y SoundSwitch (GPL-3.0), EarTrumpet, Twinkle Tray y PowerToys (MIT): solo coinciden técnicas, APIs de Windows y código repetitivo, sin código copiado. Sin obra derivada de GPL, se eligió la licencia más simple y compatible con la Store. **Antes de copiar o traducir código de un proyecto GPL, consultar: obligaría a cambiar la licencia de todo Prisma** |
 | MSIX *self-contained*, armado con `makeappx` y no con un proyecto de empaquetado | La Store no instala el runtime de .NET de escritorio. Un script no depende de Visual Studio y se puede correr en la CI |
@@ -204,14 +207,6 @@ Relevamiento del 2026-12-16, hecho leyendo el código y el log. Sale de leer el 
 
 | # | Problema | Dónde |
 |---|---|---|
-| C6 | Cerrar Prisma en el paso «Silencio» deja el dispositivo silenciado y al volver no lo recuerda | `AudioService.Dispose` |
-| C7 | «Silencio» sigue marcado aunque se quite el silencio desde el propio panel o desde Windows | `AudioService.IsMuteStepActive` |
-| C8 | Cambiar «Mantener la pantalla encendida» no afecta a una sesión ya activa | `AwakePage`, `AwakeService` |
-| C10 | Si `settings.json` está corrupto se vuelve a los valores por defecto sin avisar (queda una copia `.broken`) | `JsonStore.LoadOrCreate` |
-| C11 | Si `.signatures.json` está corrupto, el arranque falla y queda un proceso sin ícono que bloquea los siguientes | `ReportStore`, `App.OnStartup` |
-| C12 | Si falla la captura de pantalla, el selector de color y el OCR no vuelven a abrir hasta reiniciar | `OverlaySession.RunAsync` |
-| C13 | Ejecutar una versión de desarrollo deja el inicio de Windows apuntando a ella | `AutoStart.Apply` |
-| C14 | `HiddenMonitors` existe en la configuración pero nadie la usa | `AppSettings`: implementar (A3) o borrar |
 | C15 | TAP v3 verificado el 2026-12-17 (build 26300): cada fondo se asocia a su barra y el desenfoque con radio funciona en la principal. Falta ver el secundario en estado de desenfoque. Si `bound` < `fill` en el log, no se encontró el `DesktopWindowXamlSource` en el árbol | `ExplorerTap.cpp` → `ResolveTaskbar`, `MakeBlurBrush` |
 
 ### Para agregar
@@ -219,7 +214,7 @@ Relevamiento del 2026-12-16, hecho leyendo el código y el log. Sale de leer el 
 | # | Idea |
 |---|---|
 | A2 | Niveles de brillo en el menú de clic derecho, como ya están los dispositivos de audio |
-| A3 | Ocultar monitores del panel (usa `HiddenMonitors`) |
+| A3 | Ocultar monitores del panel |
 | A4 | Rueda del mouse sobre los sliders del panel |
 | A5 | Elegir la duración de «Mantener despierto» desde el panel, y avisar cuando termina |
 | A6 | Transición gradual al cambiar de horario |

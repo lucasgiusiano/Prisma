@@ -48,8 +48,22 @@ public partial class App : Application
 
         try { Native.SetPreferredAppMode(2); Native.FlushMenuThemes(); } catch { /* menús en modo claro, no es grave */ }
 
-        Services = new AppServices();
-        await Services.StartAsync();
+        try
+        {
+            Services = new AppServices();
+            await Services.StartAsync();
+        }
+        catch (Exception ex)
+        {
+            // Sin esto, el error quedaba atrapado por OnDispatcherException y el proceso seguía vivo sin ícono,
+            // con el mutex tomado: cada intento de abrir Prisma terminaba en esa instancia muda.
+            Log.Error("No se pudo iniciar Prisma", ex);
+            try { Services?.Dispose(); } catch { }
+            MessageBox.Show(L.F("Prisma no pudo iniciar: {0}", ex.Message) + "\n\n" + L.F("Los detalles están en {0}", AppEnvironment.LogsDir),
+                "Prisma", MessageBoxButton.OK, MessageBoxImage.Error);
+            Shutdown(1);
+            return;
+        }
 
         if (!trayOnly || !Services.Settings.App.General.FirstRunCompleted)
         {

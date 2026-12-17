@@ -56,8 +56,6 @@ public sealed class BrightnessSettings
         new() { Time = "08:00", Preset = "Día" },
         new() { Time = "20:30", Preset = "Noche" },
     ];
-    /// <summary>Monitores ocultos en el flyout (por Id).</summary>
-    public List<string> HiddenMonitors { get; set; } = new();
 }
 
 /// <summary>Brillo a aplicar: el mismo para todos (Global) o por monitor (PerMonitor tiene prioridad).</summary>

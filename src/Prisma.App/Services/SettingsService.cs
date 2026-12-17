@@ -29,10 +29,13 @@ public sealed class SettingsService : IDisposable
     /// <summary>Cambió la config de la barra (UI o archivo externo).</summary>
     public event Action? TaskbarChanged;
 
+    /// <summary>Copias (.broken) de los archivos que estaban dañados al arrancar y se reemplazaron por los valores por defecto.</summary>
+    public List<string> BrokenFiles { get; } = new();
+
     public SettingsService()
     {
-        App = JsonStore.LoadOrCreate(AppEnvironment.SettingsPath, () => new AppSettings());
-        Taskbar = JsonStore.LoadOrCreate(AppEnvironment.TaskbarConfigPath, () => new TaskbarConfig(), TaskbarHeader);
+        App = JsonStore.LoadOrCreate(AppEnvironment.SettingsPath, () => new AppSettings(), onBroken: BrokenFiles.Add);
+        Taskbar = JsonStore.LoadOrCreate(AppEnvironment.TaskbarConfigPath, () => new TaskbarConfig(), TaskbarHeader, BrokenFiles.Add);
         _lastAppJson = JsonStore.Serialize(App);
         _lastTaskbarJson = JsonStore.Serialize(Taskbar);
 
