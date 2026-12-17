@@ -9,4 +9,5 @@ publish/
 *.suo
 TestResults/
 *.zip
-.claude/settings.local.json
+# Archivos privados de desarrollo: son el repo Prisma-Dev, clonado acá
+.claude/

@@ -2,6 +2,7 @@
 <h1 align="center">Prisma</h1>
 <p align="center">Barra de tareas transparente, brillo de monitores, audio y herramientas de pantalla en una sola app de bandeja para Windows 11.</p>
 <p align="center">
+  <a href="https://prisma.lucasgiusiano.uy">Sitio</a> ·
   <a href="https://github.com/lucasgiusiano/Prisma/releases/latest">Descargar</a> ·
   <a href="#instalación">Instalar</a> ·
   <a href="#problemas">Problemas</a> ·
@@ -59,7 +60,7 @@ Elegí *Salir* en el menú del ícono, reemplazá los archivos de la carpeta por
 
 ### Privacidad
 
-Prisma no se conecta a internet ni envía datos. La configuración, los logs y los reportes quedan en tu equipo. Un reporte solo sale de tu PC si vos lo copiás o abrís un issue con él.
+Prisma no se conecta a internet ni envía datos. La configuración, los logs y los reportes quedan en tu equipo. Un reporte solo sale de tu PC si vos lo copiás o abrís un issue con él. El detalle está en la [política de privacidad](https://prisma.lucasgiusiano.uy/privacidad).
 
 ## Problemas
 
@@ -99,7 +100,9 @@ Requisitos: **.NET 10 SDK** y **Visual Studio 2022** (o las Build Tools) con «D
 dotnet test tests/Prisma.Core.Tests
 ```
 
-La CI (`.github/workflows/build.yml`) compila en `windows-latest`, corre los tests y sube el artefacto `Prisma-win-x64`. Con un tag `vX.Y.Z` publica el release con el zip y las notas de `docs/releases/vX.Y.Z.md`. El proceso completo para sacar una versión está en [.claude/skills/release](.claude/skills/release/SKILL.md).
+La CI (`.github/workflows/build.yml`) compila en `windows-latest`, corre los tests y sube el artefacto `Prisma-win-x64`. Con un tag `vX.Y.Z` que coincida con `<Version>` de `Directory.Build.props` publica el release con el zip y las notas de `docs/releases/vX.Y.Z.md`.
+
+El sitio <https://prisma.lucasgiusiano.uy> está en un repo aparte.
 
 ```
 src/Prisma.Core/        Lógica pura y testeable (configuración, estados de la barra, reportes, colores)
