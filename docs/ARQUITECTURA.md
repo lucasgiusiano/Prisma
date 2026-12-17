@@ -144,7 +144,7 @@ Los avisos entre partes son eventos de C# comunes. Quien muestra estado en panta
 
 **Instalar.** `build.ps1 -Install` publica, le pide a Prisma que se cierre (`Prisma.exe --exit` → `WM_EXIT` a la ventana oculta; si no responde en 5 s, lo termina), reemplaza la carpeta instalada y lo abre. Si la copia falla, vuelve la versión anterior.
 
-**Paquete de la Store.** `packaging/build-msix.ps1` publica la app *self-contained* en `build/msix/layout`, genera los logos desde `assets/prisma-256.png`, completa `packaging/AppxManifest.xml` con `identity.json` y la versión (`X.Y.Z.0`) y arma `build/msix/Prisma-X.Y.Z.0-x64.msix` con `makeappx`. Con `-Sign` lo firma con un certificado de prueba para instalarlo en local. Empaquetada, la app se detecta con `AppEnvironment.IsPackaged` y cambia tres cosas: el inicio con Windows usa la `StartupTask` del manifiesto (`AutoStart`), el TAP se carga desde la carpeta del paquete sin copiarlo (`TapClient`) y las rutas que se abren con el shell se traducen (`ShellPath`).
+**Paquete de la Store.** `packaging/build-msix.ps1` publica la app *self-contained* en `build/msix/layout`, genera los logos desde `assets/prisma-1024.png` (cinco escalas, y el ícono de la barra en tamaños exactos con y sin placa), arma `resources.pri` con `makepri` para que Windows elija el tamaño, completa `packaging/AppxManifest.xml` con `identity.json` y la versión (`X.Y.Z.0`) y arma `build/msix/Prisma-X.Y.Z.0-x64.msix` con `makeappx`. Con `-Sign` lo firma con un certificado de prueba para instalarlo en local. Empaquetada, la app se detecta con `AppEnvironment.IsPackaged` y cambia tres cosas: el inicio con Windows usa la `StartupTask` del manifiesto (`AutoStart`), el TAP se carga desde la carpeta del paquete sin copiarlo (`TapClient`) y las rutas que se abren con el shell se traducen (`ShellPath`).
 
 **Release.** Se sube `<Version>` en `Directory.Build.props`, se escribe `docs/releases/vX.Y.Z.md` y se empuja el tag `vX.Y.Z`. La CI verifica que el tag, la versión y las notas coincidan antes de compilar, y publica el release con `Prisma-X.Y.Z-win-x64.zip`, su `.sha256` y las notas como texto. Los pasos, incluida la Store, están en la skill `release`.
 
@@ -227,8 +227,7 @@ Lo que falta para publicar el MSIX. Cuando estén todos, se habilita la sección
 | # | Qué | Por qué |
 |---|---|---|
 | S1 | Probar el MSIX instalado: que la barra se vuelva transparente con el TAP cargado desde `WindowsApps`, que el inicio con Windows funcione, que tome la configuración de una versión zip anterior y que «Abrir carpeta» muestre los archivos. Después, pasar el Windows App Certification Kit (`appcert.exe`, como administrador) | El código ya está (`packaging/`, `AutoStart`, `TapClient`, `ShellPath`), pero sin instalarlo no se probó |
-| S2 | Enviar a certificación el primer envío (Store ID `9PP3V7G8XRQS`). Ya están cargados el paquete con la identidad real, precio gratis, propiedades, clasificación IARC (Todos / PEGI 3), la ficha en español (`packaging/store/es/`) y las notas para el revisor | La reserva del nombre vence el 2027-03-17 |
-| S3 | Íconos con `targetsize` para la barra de tareas y el menú Inicio | Hoy hay un solo tamaño por logo: Windows los escala. Hace falta generar `resources.pri` con `makepri` |
+| S2 | Primer envío en certificación (Store ID `9PP3V7G8XRQS`), con publicación automática al aprobarse: paquete con identidad real, gratis, IARC (Todos / PEGI 3) y la ficha en español (`packaging/store/es/`) | La reserva del nombre vence el 2027-03-17 |
 
 ### Distribución
 

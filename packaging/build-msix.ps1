@@ -38,23 +38,36 @@ foreach ($f in 'Prisma.exe', 'PrismaExplorerTap.dll', 'LICENSE.txt', 'THIRD-PART
 }
 
 Write-Host "== Imágenes" -ForegroundColor Cyan
+# Cada logo en las cinco escalas de Windows y el ícono de la barra en tamaños exactos (targetsize), con y sin
+# placa de fondo (altform-unplated). resources.pri, más abajo, le dice a Windows cuál usar en cada lugar.
 Add-Type -AssemblyName System.Drawing
-$src = [System.Drawing.Image]::FromFile((Resolve-Path 'assets\prisma-256.png'))
+$src = [System.Drawing.Image]::FromFile((Resolve-Path 'assets\prisma-1024.png'))
+$images = (Resolve-Path "$layout\Images").Path
 function Save-Logo([string]$Name, [int]$W, [int]$H, [double]$Scale) {
     $bmp = New-Object System.Drawing.Bitmap $W, $H
     $g = [System.Drawing.Graphics]::FromImage($bmp)
     $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+    $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
+    $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
     $g.Clear([System.Drawing.Color]::Transparent)
-    $side = [int]([Math]::Min($W, $H) * $Scale)
+    $side = [int][Math]::Round([Math]::Min($W, $H) * $Scale)
     $g.DrawImage($src, [int](($W - $side) / 2), [int](($H - $side) / 2), $side, $side)
     $g.Dispose()
-    $bmp.Save((Join-Path (Resolve-Path "$layout\Images") $Name), [System.Drawing.Imaging.ImageFormat]::Png)
+    $bmp.Save((Join-Path $images $Name), [System.Drawing.Imaging.ImageFormat]::Png)
     $bmp.Dispose()
 }
-Save-Logo 'StoreLogo.png' 50 50 1
-Save-Logo 'Square44x44Logo.png' 44 44 1
-Save-Logo 'Square150x150Logo.png' 150 150 0.66
-Save-Logo 'Wide310x150Logo.png' 310 150 0.66
+foreach ($sc in 100, 125, 150, 200, 400) {
+    $f = $sc / 100
+    Save-Logo "StoreLogo.scale-$sc.png" ([int](50 * $f)) ([int](50 * $f)) 1
+    Save-Logo "Square44x44Logo.scale-$sc.png" ([int](44 * $f)) ([int](44 * $f)) 1
+    Save-Logo "Square150x150Logo.scale-$sc.png" ([int](150 * $f)) ([int](150 * $f)) 0.66
+    Save-Logo "Wide310x150Logo.scale-$sc.png" ([int](310 * $f)) ([int](150 * $f)) 0.66
+}
+foreach ($t in 16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 72, 80, 96, 256) {
+    Save-Logo "Square44x44Logo.targetsize-$t.png" $t $t 1
+    Save-Logo "Square44x44Logo.targetsize-${t}_altform-unplated.png" $t $t 1
+    Save-Logo "Square44x44Logo.targetsize-${t}_altform-lightunplated.png" $t $t 1
+}
 $src.Dispose()
 
 Write-Host "== Manifiesto ($version)" -ForegroundColor Cyan
@@ -66,6 +79,15 @@ $manifest = (Get-Content packaging\AppxManifest.xml -Raw -Encoding UTF8).
     Replace('$DisplayName$', (& $esc $id.DisplayName)).
     Replace('$Version$', $version)
 [IO.File]::WriteAllText((Join-Path (Resolve-Path $layout) 'AppxManifest.xml'), $manifest, (New-Object Text.UTF8Encoding $false))
+
+Write-Host "== Recursos (resources.pri)" -ForegroundColor Cyan
+$makepri = Find-SdkTool makepri.exe
+$langs = ([xml]$manifest).Package.Resources.Resource | ForEach-Object Language
+$priConfig = "$out\priconfig.xml"
+& $makepri createconfig /cf $priConfig /dq ($langs -join '_') /pv 10.0.0 /o | Out-Null
+Assert-LastExit 'makepri createconfig'
+& $makepri new /pr $layout /cf $priConfig /mn "$layout\AppxManifest.xml" /of "$layout\resources.pri" /o | Out-Null
+Assert-LastExit 'makepri new'
 
 Write-Host "== Empaquetando" -ForegroundColor Cyan
 $msix = "$out\Prisma-$version-x64.msix"

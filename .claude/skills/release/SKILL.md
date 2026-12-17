@@ -74,7 +74,7 @@ El release tiene que tener el zip, el `.sha256` y las notas. Bajá el zip y comp
 
 ## 7. Microsoft Store
 
-> **Todavía no está habilitado.** El paquete MSIX ya se arma (`packaging/`), pero faltan los pendientes de la tabla «Para la Store» en `docs/ARQUITECTURA.md` (S1–S3): probarlo instalado y enviarlo a certificación. Hasta que estén hechos, saltá esta sección y avisale al usuario que la Store queda pendiente. **La reserva del nombre vence el 2027-03-17** si no se envía antes.
+> **Todavía no está habilitado.** El paquete MSIX ya se arma (`packaging/`), pero faltan los pendientes de la tabla «Para la Store» en `docs/ARQUITECTURA.md` (S1–S2): probarlo instalado y enviarlo a certificación. Hasta que estén hechos, saltá esta sección y avisale al usuario que la Store queda pendiente. **La reserva del nombre vence el 2027-03-17** si no se envía antes.
 
 Cuando esté habilitada, en cada versión:
 
