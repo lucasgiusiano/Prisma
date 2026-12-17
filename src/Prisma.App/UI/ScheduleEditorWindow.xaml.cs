@@ -42,6 +42,21 @@ public partial class ScheduleEditorWindow : Window
         HourCombo.SelectedIndex = time.Hour;
         MinuteCombo.SelectedIndex = time.Minute;
 
+        AnchorCombo.ItemsSource = new[]
+        {
+            new { Label = L.T("A una hora fija"), Value = ScheduleAnchor.Clock },
+            new { Label = L.T("Al amanecer"), Value = ScheduleAnchor.Sunrise },
+            new { Label = L.T("Al atardecer"), Value = ScheduleAnchor.Sunset },
+        };
+        OffsetCombo.ItemsSource = Enumerable.Range(-8, 17).Select(i => i * 15).Select(m => new
+        {
+            Label = m == 0 ? L.T("En el momento") : m < 0 ? L.F("{0} min antes", -m) : L.F("{0} min después", m),
+            Value = m,
+        }).ToList();
+        OffsetCombo.SelectedValue = entry is { Anchor: not ScheduleAnchor.Clock } && entry.OffsetMinutes % 15 == 0 && Math.Abs(entry.OffsetMinutes) <= 120
+            ? entry.OffsetMinutes : 0;
+        AnchorCombo.SelectedValue = entry?.Anchor ?? ScheduleAnchor.Clock;
+
         EnabledSwitch.IsChecked = entry?.Enabled ?? true;
 
         // En otros idiomas, los nombres de los días salen de la cultura (en español quedan L M X J V S D).
@@ -106,6 +121,20 @@ public partial class ScheduleEditorWindow : Window
         UpdatePresetSummary();
     }
 
+    private void AnchorCombo_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (ClockPanel is null || OffsetCombo is null || AnchorCombo.SelectedValue is not ScheduleAnchor anchor) return;
+        var sun = anchor != ScheduleAnchor.Clock;
+        ClockPanel.Visibility = sun ? Visibility.Collapsed : Visibility.Visible;
+        OffsetCombo.Visibility = sun ? Visibility.Visible : Visibility.Collapsed;
+        var where = B.GetLocation();
+        var probe = new BrightnessScheduleEntry { Anchor = anchor, OffsetMinutes = OffsetCombo.SelectedValue as int? ?? 0 };
+        TimeRow.Description = !sun ? null
+            : where is null ? L.T("Falta la ubicación: cargala en Prisma › Brillo › Ubicación.")
+            : BrightnessSchedule.OccurrenceOn(probe, DateOnly.FromDateTime(DateTime.Now), where) is { } at ? L.F("Hoy sería a las {0:HH:mm}.", at)
+            : L.T("Hoy el sol no sale o no se pone en esa ubicación.");
+    }
+
     private void PresetCombo_Changed(object sender, SelectionChangedEventArgs e) => UpdatePresetSummary();
 
     private void UpdatePresetSummary()
@@ -135,6 +164,8 @@ public partial class ScheduleEditorWindow : Window
         var target = _original ?? new BrightnessScheduleEntry();
         target.Enabled = EnabledSwitch.IsChecked == true;
         target.Time = $"{HourCombo.SelectedIndex:00}:{MinuteCombo.SelectedIndex:00}";
+        target.Anchor = AnchorCombo.SelectedValue as ScheduleAnchor? ?? ScheduleAnchor.Clock;
+        target.OffsetMinutes = target.Anchor == ScheduleAnchor.Clock ? 0 : OffsetCombo.SelectedValue as int? ?? 0;
         target.Days = days.Count == 7 ? new() : days; // vacío = todos los días
         target.Target = draft.Target;
         target.Preset = draft.Target == ScheduleTarget.Preset ? draft.Preset : "";

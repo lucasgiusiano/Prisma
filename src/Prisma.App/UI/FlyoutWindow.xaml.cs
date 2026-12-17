@@ -27,16 +27,17 @@ public partial class FlyoutWindow : Window
     public FlyoutWindow()
     {
         InitializeComponent();
-        MonitorList.ItemsSource = S.Brightness.Monitors;
         HistoryList.ItemsSource = S.ColorPicker.History;
         _mixer = new MixerController(S.Mixer, S.Audio, S.Settings.App.Audio);
         AudioSection.DataContext = _mixer;
 
         S.Brightness.StateChanged += () => { if (IsVisible) RefreshBrightness(); };
+        S.Brightness.MonitorsChanged += () => { if (IsVisible) RefreshMonitors(); };
         S.Audio.DefaultChanged += () => { if (IsVisible) RefreshAudio(); }; // también avisa si cambió la lista
 
         Deactivated += (_, _) => HideFlyout();
         PreviewKeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Escape) HideFlyout(); };
+        PreviewMouseWheel += OnMouseWheel;
         SizeChanged += (_, _) => { if (IsVisible) Reposition(); }; // al desplegar secciones, mantener el panel pegado a la barra
         SourceInitialized += (_, _) =>
         {
@@ -55,7 +56,7 @@ public partial class FlyoutWindow : Window
 
     private void Refresh()
     {
-        NoMonitors.Visibility = S.Brightness.Monitors.Any(m => m.IsSupported) ? Visibility.Collapsed : Visibility.Visible;
+        RefreshMonitors();
         RefreshBrightness(force: true);
         HistoryPanel.Visibility = S.ColorPicker.History.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
@@ -74,6 +75,14 @@ public partial class FlyoutWindow : Window
 
     // ------------------------------------------------------------------ brillo
 
+    /// <summary>Los monitores, menos los que se ocultaron en Prisma › Brillo.</summary>
+    private void RefreshMonitors()
+    {
+        var hidden = S.Settings.App.Brightness.HiddenMonitors;
+        MonitorList.ItemsSource = S.Brightness.Monitors.Where(m => !hidden.Contains(m.Id, StringComparer.OrdinalIgnoreCase)).ToList();
+        NoMonitors.Visibility = S.Brightness.Monitors.Any(m => m.IsSupported) ? Visibility.Collapsed : Visibility.Visible;
+    }
+
     private sealed record PresetChip(BrightnessPreset Preset, bool IsCurrent);
 
     /// <summary>Marca el nivel que coincide con el brillo actual y muestra el horario vigente y el próximo.</summary>
@@ -87,20 +96,20 @@ public partial class FlyoutWindow : Window
 
         var now = DateTime.Now;
         var active = S.Brightness.ActiveSchedule(now);
-        var next = b.ScheduleEnabled ? BrightnessSchedule.NextAfter(b.Schedule, now) : null;
+        var next = b.ScheduleEnabled ? BrightnessSchedule.NextAfter(b.Schedule, now, b.GetLocation()) : null;
         var text = new List<string>();
         var tip = new List<string>();
         if (active is not null)
         {
             text.Add(ShortLabel(active.Entry));
-            tip.Add(L.F("Horario vigente: {0}, desde las {1}{2}", ShortLabel(active.Entry), active.Entry.Time, BrightnessSchedule.DayHint(active.At, now)));
+            tip.Add(L.F("Horario vigente: {0}, desde las {1}{2}", ShortLabel(active.Entry), $"{active.At:HH:mm}", BrightnessSchedule.DayHint(active.At, now)));
         }
         if (next is not null)
         {
             // Dentro de las próximas 24 h la hora sola ya es clara.
             var day = next.At - now < TimeSpan.FromDays(1) ? "" : BrightnessSchedule.DayHint(next.At, now);
-            text.Add(L.F("{0} a las {1}{2}", ShortLabel(next.Entry), next.Entry.Time, day));
-            tip.Add(L.F("Próximo: {0}, a las {1}{2}", ShortLabel(next.Entry), next.Entry.Time, BrightnessSchedule.DayHint(next.At, now)));
+            text.Add(L.F("{0} a las {1}{2}", ShortLabel(next.Entry), $"{next.At:HH:mm}", day));
+            tip.Add(L.F("Próximo: {0}, a las {1}{2}", ShortLabel(next.Entry), $"{next.At:HH:mm}", BrightnessSchedule.DayHint(next.At, now)));
         }
         ScheduleText.Text = string.Join(" · ", text);
         ScheduleText.ToolTip = string.Join("\n", tip);
@@ -352,10 +361,53 @@ public partial class FlyoutWindow : Window
         Refresh();
     }
 
+    /// <summary>
+    /// La rueda sobre un slider (brillo o volumen) lo mueve un 2 % por paso, en vez de desplazar el panel.
+    /// </summary>
+    private static void OnMouseWheel(object sender, System.Windows.Input.MouseWheelEventArgs e)
+    {
+        DependencyObject? node = e.OriginalSource as DependencyObject;
+        while (node is not null and not Slider)
+            node = node is System.Windows.Media.Visual or System.Windows.Media.Media3D.Visual3D
+                ? System.Windows.Media.VisualTreeHelper.GetParent(node)
+                : LogicalTreeHelper.GetParent(node);
+        if (node is not Slider { IsEnabled: true } slider) return;
+        var step = (slider.Maximum - slider.Minimum) / 50 * Math.Sign(e.Delta);
+        slider.Value = Math.Clamp(slider.Value + step, slider.Minimum, slider.Maximum);
+        e.Handled = true;
+    }
+
     private void Awake_Click(object sender, RoutedEventArgs e)
     {
         S.Awake.Toggle();
         Refresh();
+    }
+
+    /// <summary>Clic derecho en «Mantener despierto»: elegir la duración (o apagarlo) sin ir a la configuración.</summary>
+    private void Awake_RightClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        var menu = new ContextMenu { PlacementTarget = AwakeTile, Placement = PlacementMode.Bottom };
+        foreach (var (label, minutes) in Prisma.App.Tools.AwakeService.Durations)
+        {
+            var item = new MenuItem { Header = label };
+            item.Click += (_, _) => { S.Awake.Start(minutes); Refresh(); };
+            menu.Items.Add(item);
+        }
+        if (S.Awake.IsActive)
+        {
+            menu.Items.Add(new Separator());
+            var off = new MenuItem { Header = L.T("Apagar") };
+            off.Click += (_, _) => { S.Awake.Stop(); Refresh(); };
+            menu.Items.Add(off);
+        }
+        menu.Opened += (_, _) => _menuOpen = true;
+        menu.Closed += (_, _) =>
+        {
+            _menuOpen = false;
+            if (!IsActive) Activate();
+        };
+        menu.IsOpen = true;
     }
 
     private void Swatch_Click(object sender, RoutedEventArgs e)

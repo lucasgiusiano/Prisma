@@ -15,8 +15,15 @@ public partial class BrightnessPage : UserControl
     public BrightnessPage()
     {
         InitializeComponent();
+        TransitionCombo.ItemsSource = new[]
+        {
+            new { Label = L.T("De golpe"), Value = 0 }, new { Label = L.T("10 segundos"), Value = 10 },
+            new { Label = L.T("1 minuto"), Value = 60 }, new { Label = L.T("5 minutos"), Value = 300 },
+            new { Label = L.T("15 minutos"), Value = 900 }, new { Label = L.T("30 minutos"), Value = 1800 },
+        };
         DataContext = B;
         MonitorList.ItemsSource = S.Brightness.Monitors;
+        ShowLocation();
         Loaded += (_, _) =>
         {
             S.Brightness.MonitorsChanged += OnMonitorsChanged;
@@ -63,7 +70,7 @@ public partial class BrightnessPage : UserControl
         PresetList.ItemsSource = B.Presets.Select(p =>
         {
             var used = B.Schedule.Where(e => e.Target == ScheduleTarget.Preset && e.Preset.Equals(p.Name, StringComparison.OrdinalIgnoreCase))
-                .Select(e => e.Time).OrderBy(t => t).ToList();
+                .OrderBy(e => BrightnessSchedule.SortKey(e, B.GetLocation())).Select(BrightnessSchedule.TimeLabel).ToList();
             return new PresetRow(p, p.Name, S.Brightness.Describe(p), p.Hotkey,
                 used.Count == 0 ? "" : L.F("Lo usa el horario de las {0}", string.Join(", ", used)));
         }).ToList();
@@ -73,8 +80,8 @@ public partial class BrightnessPage : UserControl
         var active = S.Brightness.ActiveSchedule(now);
         _shownSchedule = active?.Key;
         ScheduleList.ItemsSource = B.Schedule
-            .OrderBy(e => BrightnessSchedule.TryParseTime(e.Time, out var t) ? t : TimeOnly.MaxValue)
-            .Select(e => new ScheduleRow(e, e.Time, Title(e), Subtitle(e), active?.Entry == e))
+            .OrderBy(e => BrightnessSchedule.SortKey(e, B.GetLocation()))
+            .Select(e => new ScheduleRow(e, RowTime(e), Title(e), Subtitle(e), active?.Entry == e))
             .ToList();
 
         UpdateStatus(active, now);
@@ -84,9 +91,17 @@ public partial class BrightnessPage : UserControl
         ? (S.Brightness.FindPreset(e.Preset) is null ? L.F("Nivel «{0}» (no existe)", e.Preset) : L.F("Nivel «{0}»", e.Preset))
         : S.Brightness.Describe(e);
 
+    /// <summary>La hora grande de la fila: la fija, o la de hoy si va con el sol (sin ubicación, «--:--»).</summary>
+    private static string RowTime(BrightnessScheduleEntry e) =>
+        e.Anchor == ScheduleAnchor.Clock ? e.Time
+        : BrightnessSchedule.OccurrenceOn(new BrightnessScheduleEntry { Anchor = e.Anchor, OffsetMinutes = e.OffsetMinutes },
+            DateOnly.FromDateTime(DateTime.Now), B.GetLocation()) is { } at ? $"{at:HH:mm}" : "--:--";
+
     private static string Subtitle(BrightnessScheduleEntry e)
     {
         var parts = new List<string> { BrightnessSchedule.DescribeDays(e.Days) };
+        if (e.Anchor != ScheduleAnchor.Clock)
+            parts.Insert(0, B.GetLocation() is null ? BrightnessSchedule.TimeLabel(e) + " " + L.T("(falta la ubicación)") : BrightnessSchedule.TimeLabel(e));
         if (e.Target == ScheduleTarget.Preset && S.Brightness.FindPreset(e.Preset) is { } p) parts.Add(S.Brightness.Describe(p));
         if (e.Target == ScheduleTarget.Custom) parts.Add(L.T("brillo propio"));
         if (!e.Enabled) parts.Add(L.T("desactivado"));
@@ -101,19 +116,76 @@ public partial class BrightnessPage : UserControl
             return;
         }
         ScheduleStatusCard.Visibility = Visibility.Visible;
-        var next = BrightnessSchedule.NextAfter(B.Schedule, now);
+        var next = BrightnessSchedule.NextAfter(B.Schedule, now, B.GetLocation());
         if (active is null && next is null)
         {
             ScheduleStatus.Text = L.T("Ningún horario activo.");
             return;
         }
         var parts = new List<string>();
-        if (active is not null) parts.Add(L.F("Vigente: {0} (desde las {1}{2})", Short(active.Entry), active.Entry.Time, BrightnessSchedule.DayHint(active.At, now)));
-        if (next is not null) parts.Add(L.F("Próximo: {0} a las {1}{2}", Short(next.Entry), next.Entry.Time, BrightnessSchedule.DayHint(next.At, now)));
+        if (active is not null) parts.Add(L.F("Vigente: {0} (desde las {1}{2})", Short(active.Entry), $"{active.At:HH:mm}", BrightnessSchedule.DayHint(active.At, now)));
+        if (next is not null) parts.Add(L.F("Próximo: {0} a las {1}{2}", Short(next.Entry), $"{next.At:HH:mm}", BrightnessSchedule.DayHint(next.At, now)));
         ScheduleStatus.Text = string.Join("   ·   ", parts);
     }
 
     private static string Short(BrightnessScheduleEntry e) => e.Target == ScheduleTarget.Preset ? e.Preset : S.Brightness.Describe(e);
+
+    // ------------------------------------------------------------------ ubicación y panel
+
+    private void ShowLocation()
+    {
+        var where = B.GetLocation();
+        LocationBox.Text = where is { } p
+            ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{p.Latitude:0.####}, {p.Longitude:0.####}")
+            : "";
+        SunText.Text = where is { } q && SunTimes.For(DateOnly.FromDateTime(DateTime.Now), q, TimeZoneInfo.Local) is { } sun
+            ? L.F("Hoy: amanecer {0:HH:mm}, atardecer {1:HH:mm}", sun.Sunrise, sun.Sunset)
+            : "";
+    }
+
+    private void LocationBox_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter) SaveLocation();
+    }
+
+    private void LocationBox_LostFocus(object sender, RoutedEventArgs e) => SaveLocation();
+
+    private void SaveLocation()
+    {
+        var text = LocationBox.Text.Trim();
+        if (text.Length == 0) { B.Latitude = B.Longitude = null; }
+        else if (ParseLocation(text) is { } p) { B.Latitude = p.Latitude; B.Longitude = p.Longitude; }
+        else { SunText.Text = L.T("No es una ubicación válida. Ejemplo: -34.90, -56.16"); return; }
+        S.Settings.Flush();
+        ShowLocation();
+        RefreshLists();
+        S.Brightness.ReevaluateSchedule();
+    }
+
+    /// <summary>"-34.90, -56.16" (con coma o espacio entre los dos números; el decimal con punto).</summary>
+    private static GeoPoint? ParseLocation(string text)
+    {
+        var parts = text.Split([',', ';', ' '], StringSplitOptions.RemoveEmptyEntries);
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        if (parts.Length != 2 || !double.TryParse(parts[0], System.Globalization.NumberStyles.Float, inv, out var lat) ||
+            !double.TryParse(parts[1], System.Globalization.NumberStyles.Float, inv, out var lon)) return null;
+        var p = new GeoPoint(lat, lon);
+        return p.IsValid ? p : null;
+    }
+
+    private void PanelCheck_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is CheckBox { Tag: string id } box)
+            box.IsChecked = !B.HiddenMonitors.Contains(id, StringComparer.OrdinalIgnoreCase);
+    }
+
+    private void PanelCheck_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not CheckBox { Tag: string id } box) return;
+        B.HiddenMonitors.RemoveAll(h => h.Equals(id, StringComparison.OrdinalIgnoreCase));
+        if (box.IsChecked != true) B.HiddenMonitors.Add(id);
+        S.Settings.Flush();
+    }
 
     private async void Refresh_Click(object sender, RoutedEventArgs e) => await S.Brightness.RefreshAsync();
 
@@ -131,7 +203,7 @@ public partial class BrightnessPage : UserControl
         if (Item<PresetRow>(sender) is not { } row || !DialogChrome.ShowFor(new PresetEditorWindow(row.Preset), this)) return;
         RefreshLists();
         // Si el horario vigente usa este nivel, aplicar los valores nuevos.
-        var active = B.ScheduleEnabled ? BrightnessSchedule.ActiveAt(B.Schedule, DateTime.Now) : null;
+        var active = S.Brightness.ActiveSchedule(DateTime.Now);
         if (active is { Entry.Target: ScheduleTarget.Preset } && active.Entry.Preset.Equals(row.Preset.Name, StringComparison.OrdinalIgnoreCase))
             S.Brightness.ReevaluateSchedule(active.Entry.Id);
     }

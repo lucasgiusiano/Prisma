@@ -67,6 +67,7 @@ public sealed class AppServices : IDisposable
 
         Reports.ReportCreated += OnReportCreated;
         Settings.AppChanged += OnAppSettingsChanged;
+        Awake.Expired += () => Notify(L.T("Mantener despierto terminó"), L.T("La PC vuelve a suspenderse como siempre."));
 
         // Un archivo de configuración dañado se reemplaza por los valores por defecto: hay que decirlo.
         foreach (var broken in Settings.BrokenFiles)
@@ -208,13 +209,25 @@ public sealed class AppServices : IDisposable
     private void ShowContextMenu(int x, int y)
     {
         const int Open = 1, Color = 2, Text = 3, Bar = 4, Awake_ = 5, Exit = 9;
-        const int AudioBase = 1000, MuteOut = 1998, MuteIn = 1999;
+        const int AudioBase = 1000, MuteOut = 1998, MuteIn = 1999, PresetBase = 2000;
         var menu = Native.CreatePopupMenu();
         var audioItems = new List<string>();
         try
         {
             Native.AppendMenu(menu, Native.MF_STRING, (UIntPtr)Open, L.T("Abrir Prisma"));
             Native.AppendMenu(menu, Native.MF_SEPARATOR, UIntPtr.Zero, null);
+            var presets = Settings.App.Brightness.Presets.ToList();
+            if (presets.Count > 0)
+            {
+                // Niveles de brillo, con el que coincide con el brillo actual marcado (igual que en el panel).
+                var sub = Native.CreatePopupMenu();
+                var current = Brightness.CurrentPreset();
+                for (var i = 0; i < presets.Count; i++)
+                    Native.AppendMenu(sub, Native.MF_STRING | (presets[i] == current ? Native.MF_CHECKED : 0), (UIntPtr)(PresetBase + i),
+                        presets[i].Name + (string.IsNullOrWhiteSpace(presets[i].Hotkey) ? "" : "\t" + presets[i].Hotkey));
+                Native.AppendMenu(menu, Native.MF_POPUP, (UIntPtr)(ulong)sub, L.T("Brillo"));
+                Native.AppendMenu(menu, Native.MF_SEPARATOR, UIntPtr.Zero, null);
+            }
             if (Settings.App.Audio.ShowInTray)
             {
                 foreach (var (flow, label, muteId) in new[] { (AudioFlow.Playback, L.T("Salida de audio"), MuteOut), (AudioFlow.Recording, L.T("Entrada de audio"), MuteIn) })
@@ -265,6 +278,9 @@ public sealed class AppServices : IDisposable
                 case Exit: Application.Current.Shutdown(); break;
                 case MuteOut: Audio.Mute(AudioFlow.Playback, AudioSwitchSource.Tray); break;
                 case MuteIn: Audio.Mute(AudioFlow.Recording, AudioSwitchSource.Tray); break;
+                case >= PresetBase when cmd - PresetBase < presets.Count:
+                    Brightness.ApplyPreset(presets[cmd - PresetBase]);
+                    break;
                 case >= AudioBase when cmd - AudioBase < audioItems.Count:
                     Audio.SwitchTo(audioItems[cmd - AudioBase], AudioSwitchSource.Tray);
                     break;

@@ -17,11 +17,17 @@
                 <CheckBox x:Name="EnabledSwitch" Style="{StaticResource Switch}" />
             </c:SettingRow>
 
-            <c:SettingRow Icon="&#xE823;" Title="{l:T 'Hora'}">
+            <c:SettingRow Icon="&#xE823;" Title="{l:T 'Hora'}" x:Name="TimeRow">
                 <StackPanel Orientation="Horizontal">
-                    <ComboBox x:Name="HourCombo" Width="74" />
-                    <TextBlock Text=":" FontSize="16" Margin="8,0" VerticalAlignment="Center" />
-                    <ComboBox x:Name="MinuteCombo" Width="74" />
+                    <ComboBox x:Name="AnchorCombo" Width="150" Margin="0,0,10,0" DisplayMemberPath="Label" SelectedValuePath="Value"
+                              SelectionChanged="AnchorCombo_Changed" />
+                    <StackPanel x:Name="ClockPanel" Orientation="Horizontal">
+                        <ComboBox x:Name="HourCombo" Width="74" />
+                        <TextBlock Text=":" FontSize="16" Margin="8,0" VerticalAlignment="Center" />
+                        <ComboBox x:Name="MinuteCombo" Width="74" />
+                    </StackPanel>
+                    <ComboBox x:Name="OffsetCombo" Width="160" DisplayMemberPath="Label" SelectedValuePath="Value" Visibility="Collapsed"
+                              SelectionChanged="AnchorCombo_Changed" />
                 </StackPanel>
             </c:SettingRow>
 

@@ -56,6 +56,17 @@ public sealed class BrightnessSettings
         new() { Time = "08:00", Preset = "Día" },
         new() { Time = "20:30", Preset = "Noche" },
     ];
+    /// <summary>Segundos que tarda un horario en llevar el brillo a su valor. 0 = de golpe.</summary>
+    public int TransitionSeconds { get; set; }
+    /// <summary>Ubicación para los horarios al amanecer y al atardecer. Solo se guarda acá; no se manda a ningún lado.</summary>
+    public double? Latitude { get; set; }
+    public double? Longitude { get; set; }
+    /// <summary>Monitores que no aparecen en el panel rápido (por Id). El atajo y los horarios los siguen cambiando.</summary>
+    public List<string> HiddenMonitors { get; set; } = new();
+
+    /// <summary>La ubicación, si está completa y es válida.</summary>
+    public Prisma.Core.Brightness.GeoPoint? GetLocation() =>
+        Latitude is { } lat && Longitude is { } lon && new Prisma.Core.Brightness.GeoPoint(lat, lon) is { IsValid: true } p ? p : null;
 }
 
 /// <summary>Brillo a aplicar: el mismo para todos (Global) o por monitor (PerMonitor tiene prioridad).</summary>
@@ -91,6 +102,15 @@ public sealed class BrightnessPreset : IBrightnessValues
     public int? ValueFor(string monitorId) => BrightnessValuesExtensions.ValueFor(this, monitorId);
 }
 
+/// <summary>A qué está atado un horario.</summary>
+public enum ScheduleAnchor
+{
+    /// <summary>A la hora de <see cref="BrightnessScheduleEntry.Time"/>.</summary>
+    Clock,
+    Sunrise,
+    Sunset,
+}
+
 public enum ScheduleTarget
 {
     /// <summary>Aplica un nivel guardado (por nombre).</summary>
@@ -103,8 +123,11 @@ public sealed class BrightnessScheduleEntry : IBrightnessValues
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
     public bool Enabled { get; set; } = true;
-    /// <summary>HH:mm</summary>
+    /// <summary>HH:mm (si Anchor = Clock).</summary>
     public string Time { get; set; } = "08:00";
+    public ScheduleAnchor Anchor { get; set; } = ScheduleAnchor.Clock;
+    /// <summary>Minutos antes (negativo) o después del amanecer o el atardecer.</summary>
+    public int OffsetMinutes { get; set; }
     /// <summary>Días en que corre. Vacío = todos los días.</summary>
     public List<DayOfWeek> Days { get; set; } = new();
     public ScheduleTarget Target { get; set; } = ScheduleTarget.Preset;

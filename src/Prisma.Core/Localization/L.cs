@@ -24,6 +24,9 @@ public static class L
         new("fr", "Français"),
         new("de", "Deutsch"),
         new("it", "Italiano"),
+        new("zh-Hans", "中文（简体）"),
+        new("ja", "日本語"),
+        new("ru", "Русский"),
     ];
 
     private static IReadOnlyDictionary<string, string> _catalog = new Dictionary<string, string>();

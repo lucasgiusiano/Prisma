@@ -293,7 +293,8 @@
                                     <TextBlock Text="{l:T 'Barra personalizada'}" FontSize="12.5" Margin="0,6,0,0" />
                                 </StackPanel>
                             </ToggleButton>
-                            <ToggleButton x:Name="AwakeTile" Style="{StaticResource Tile}" Click="Awake_Click">
+                            <ToggleButton x:Name="AwakeTile" Style="{StaticResource Tile}" Click="Awake_Click" MouseRightButtonUp="Awake_RightClick"
+                                          ToolTip="{l:T 'Clic derecho: elegir cuánto tiempo'}">
                                 <StackPanel>
                                     <TextBlock Style="{StaticResource Icon}" Text="&#xE945;" HorizontalAlignment="Left" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" />
                                     <TextBlock x:Name="AwakeLabel" Text="{l:T 'Mantener despierto'}" FontSize="12.5" Margin="0,6,0,0" />

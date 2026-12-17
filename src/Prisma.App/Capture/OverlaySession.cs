@@ -152,7 +152,7 @@ internal sealed class OverlayWindow : Window
             _canvas.Children.Add(_colorLabel);
             _canvas.Visibility = Visibility.Collapsed;
             _root.Children.Add(_canvas);
-            AddHint(L.T("Clic: copiar color   ·   Rueda: zoom   ·   Esc: cancelar"));
+            AddHint(L.T("Clic o Enter: copiar color   ·   Flechas: mover de a un píxel   ·   Rueda: zoom   ·   Esc: cancelar"));
         }
 
         SourceInitialized += (_, _) =>
@@ -219,7 +219,20 @@ internal sealed class OverlayWindow : Window
     protected override void OnKeyDown(KeyEventArgs e)
     {
         if (e.Key == Key.Escape) _session.Complete(null);
+        else if (_mode == OverlayMode.Color && MoveByKey(e.Key)) e.Handled = true;
+        else if (_mode == OverlayMode.Color && e.Key is Key.Enter or Key.Space && Native.GetCursorPos(out var c))
+            _session.Complete(new OverlayResult(_capture, new Int32Rect(c.X, c.Y, 1, 1), c.X, c.Y, Keyboard.Modifiers));
         base.OnKeyDown(e);
+    }
+
+    /// <summary>Flechas: mueven el cursor (y la lupa) de a un píxel; con Shift, de a diez. Enter copia.</summary>
+    private static bool MoveByKey(Key key)
+    {
+        var (dx, dy) = key switch { Key.Left => (-1, 0), Key.Right => (1, 0), Key.Up => (0, -1), Key.Down => (0, 1), _ => (0, 0) };
+        if ((dx, dy) == (0, 0) || !Native.GetCursorPos(out var c)) return false;
+        var step = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ? 10 : 1;
+        Native.SetCursorPos(c.X + dx * step, c.Y + dy * step);
+        return true;
     }
 
     protected override void OnMouseRightButtonUp(MouseButtonEventArgs e) => _session.Complete(null);

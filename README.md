@@ -15,15 +15,15 @@ Prisma reúne en un solo proceso cosas para las que normalmente hacen falta vari
 
 | Módulo | Para qué sirve |
 |---|---|
-| **Barra de tareas** | Transparente, con desenfoque, acrílico o color sólido. Cambia sola según lo que haya en pantalla (escritorio, ventana maximizada, menú Inicio, búsqueda, vista de tareas, ahorro de batería), por separado en cada monitor. Tiene reglas por app y puede ocultar la línea superior y el botón «Mostrar escritorio». Importa la configuración de TranslucentTB. |
-| **Brillo** | Controla monitores externos por DDC/CI y la pantalla de la notebook. Podés guardar niveles («Noche», «Trabajo»…) con atajo y programarlos por horario. Al cambiar el brillo con un atajo aparece un aviso en pantalla. |
+| **Barra de tareas** | Transparente, con desenfoque, acrílico o color sólido. Cambia sola según lo que haya en pantalla (escritorio, ventana maximizada, menú Inicio, búsqueda, vista de tareas, ahorro de batería), por separado en cada monitor. Tiene reglas por app, que se editan desde la configuración, y puede ocultar la línea superior y el botón «Mostrar escritorio». Importa la configuración de TranslucentTB. |
+| **Brillo** | Controla monitores externos por DDC/CI y la pantalla de la notebook. Podés guardar niveles («Noche», «Trabajo»…) con atajo, aplicarlos desde el menú del ícono y programarlos a una hora fija o al amanecer y al atardecer, con transición gradual. Al cambiar el brillo con un atajo aparece un aviso en pantalla. Los monitores que no uses se pueden ocultar del panel. |
 | **Audio** | Pasa al siguiente dispositivo de salida o de entrada con un atajo, entre los que marques. Puede cambiar de dispositivo solo cuando se conecta uno, y tiene alias y un paso «Silencio». El panel incluye un mezclador por app: volumen, silencio, medidor y cambio de la salida de cada app. |
 | **Selector de color** | Congela la pantalla y muestra una lupa con zoom. Copia el color en HEX, RGB, HSL, HSV, CMYK, XAML y otros formatos, y guarda un historial. Atajo: `Win+Shift+C`. |
 | **Extraer texto** | Seleccionás un rectángulo y copia el texto que contiene. El OCR es el de Windows y corre en tu equipo. Atajo: `Win+Shift+E`. |
-| **Mantener despierto** | Evita que la PC se suspenda, con duración y atajo. |
+| **Mantener despierto** | Evita que la PC se suspenda, con duración (también desde el panel, con clic derecho), atajo y aviso al terminar. |
 | **Diagnóstico** | Si una actualización de Windows rompe la barra, Prisma lo detecta, se protege y arma un reporte listo para mandar. |
 
-Está en español, inglés, portugués (Brasil), francés, alemán e italiano. Usa el idioma de Windows, o el que elijas en **General → Idioma**.
+Está en español, inglés, portugués (Brasil), francés, alemán, italiano, chino simplificado, japonés y ruso. Usa el idioma de Windows, o el que elijas en **General → Idioma**.
 
 ## Instalación
 

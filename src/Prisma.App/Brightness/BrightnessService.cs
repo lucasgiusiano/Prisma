@@ -43,6 +43,11 @@ public sealed class BrightnessService : IDisposable
     // Último horario que recibió cada monitor (por Id): al reaparecer uno se sabe si se perdió el cambio.
     private readonly ConcurrentDictionary<string, string> _scheduleByMonitor = new();
     private int _refreshing;
+    // Transición gradual de un horario: por monitor, desde dónde, hasta dónde y el último valor que puso Prisma.
+    private readonly DispatcherTimer _transitionTimer = new();
+    private Dictionary<DisplayMonitor, (int From, int To, int LastSet)>? _transition;
+    private DateTime _transitionStart;
+    private TimeSpan _transitionLength;
 
     public ObservableCollection<DisplayMonitor> Monitors { get; } = new();
 
@@ -56,7 +61,8 @@ public sealed class BrightnessService : IDisposable
     {
         _settings = settings;
         _scheduleTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
-        _scheduleTimer.Tick += (_, _) => ApplySchedule();
+        _scheduleTimer.Tick += (_, _) => ApplySchedule(animate: true);
+        _transitionTimer.Tick += (_, _) => TransitionStep();
         _refreshDebounce = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         _refreshDebounce.Tick += async (_, _) => { _refreshDebounce.Stop(); await RefreshAsync(); };
 
@@ -306,6 +312,7 @@ public sealed class BrightnessService : IDisposable
 
     public void Step(int direction)
     {
+        CancelTransition();
         var supported = Monitors.Where(m => m.IsSupported).ToList();
         if (supported.Count == 0) return;
         foreach (var m in supported) m.Brightness += direction * Math.Max(1, _settings.Step);
@@ -314,6 +321,7 @@ public sealed class BrightnessService : IDisposable
 
     public void ApplyPreset(BrightnessPreset preset, bool fromHotkey = false)
     {
+        CancelTransition();
         _lastPreset = preset.Name; // antes de aplicar: cada monitor que cambia avisa
         ApplyValues(preset);
         StateChanged?.Invoke();
@@ -325,6 +333,7 @@ public sealed class BrightnessService : IDisposable
     /// <summary>Aplica un brillo (global o por monitor). Los monitores sin valor no se tocan.</summary>
     public void ApplyValues(IBrightnessValues values)
     {
+        CancelTransition();
         foreach (var m in Monitors.Where(m => m.IsSupported))
             if (values.ValueFor(m.Id) is { } v) m.Brightness = v;
     }
@@ -335,7 +344,7 @@ public sealed class BrightnessService : IDisposable
         if (entry.Target == ScheduleTarget.Custom)
         {
             ApplyValues(entry);
-            Log.Info($"Horario de brillo {entry.Time}: brillo propio");
+            Log.Info($"Horario de brillo {BrightnessSchedule.TimeLabel(entry)}: brillo propio");
         }
         else if (FindPreset(entry.Preset) is { } preset)
         {
@@ -343,7 +352,7 @@ public sealed class BrightnessService : IDisposable
         }
         else
         {
-            Log.Warn($"Horario de brillo {entry.Time}: no existe el nivel «{entry.Preset}»");
+            Log.Warn($"Horario de brillo {BrightnessSchedule.TimeLabel(entry)}: no existe el nivel «{entry.Preset}»");
         }
     }
 
@@ -358,7 +367,7 @@ public sealed class BrightnessService : IDisposable
 
     /// <summary>Horario vigente, o null si la programación está apagada.</summary>
     public ScheduleOccurrence? ActiveSchedule(DateTime now) =>
-        _settings.ScheduleEnabled ? BrightnessSchedule.ActiveAt(_settings.Schedule, now) : null;
+        _settings.ScheduleEnabled ? BrightnessSchedule.ActiveAt(_settings.Schedule, now, _settings.GetLocation()) : null;
 
     /// <summary>Nivel que coincide con el brillo real de los monitores (null si se ajustó a mano).</summary>
     public BrightnessPreset? CurrentPreset()
@@ -386,20 +395,72 @@ public sealed class BrightnessService : IDisposable
     /// </summary>
     public void ReevaluateSchedule(string? editedId = null)
     {
-        if (editedId is not null && BrightnessSchedule.ActiveAt(_settings.Schedule, DateTime.Now)?.Entry.Id == editedId)
+        if (editedId is not null && BrightnessSchedule.ActiveAt(_settings.Schedule, DateTime.Now, _settings.GetLocation())?.Entry.Id == editedId)
             _lastScheduleKey = null;
         ApplySchedule();
     }
 
-    private void ApplySchedule()
+    /// <param name="animate">
+    /// Desde el timer: si hay transición configurada, el brillo llega de a poco. Al arrancar o al editar
+    /// horarios va de golpe: ahí no es un cambio de horario sino ponerse al día.
+    /// </param>
+    private void ApplySchedule(bool animate = false)
     {
         if (!_settings.ScheduleEnabled) { _lastScheduleKey = null; return; }
-        var active = BrightnessSchedule.ActiveAt(_settings.Schedule, DateTime.Now);
+        var active = BrightnessSchedule.ActiveAt(_settings.Schedule, DateTime.Now, _settings.GetLocation());
         if (active is null || active.Key == _lastScheduleKey) return;
+        animate &= _lastScheduleKey is not null && _settings.TransitionSeconds > 0;
         _lastScheduleKey = active.Key;
         foreach (var m in Monitors.Where(m => m.IsSupported)) _scheduleByMonitor[m.Id] = active.Key;
-        ApplyScheduleEntry(active.Entry);
+        IBrightnessValues? values = active.Entry.Target == ScheduleTarget.Custom ? active.Entry : FindPreset(active.Entry.Preset);
+        if (animate && values is not null)
+        {
+            if (active.Entry.Target == ScheduleTarget.Preset) _lastPreset = active.Entry.Preset;
+            Log.Info($"Horario de brillo {BrightnessSchedule.TimeLabel(active.Entry)}: transición de {_settings.TransitionSeconds} s");
+            StartTransition(values, TimeSpan.FromSeconds(_settings.TransitionSeconds));
+        }
+        else ApplyScheduleEntry(active.Entry);
         StateChanged?.Invoke(); // aunque el brillo no cambie, cambió el horario vigente
+    }
+
+    // ------------------------------------------------------------------ transición gradual
+
+    private void StartTransition(IBrightnessValues values, TimeSpan length)
+    {
+        CancelTransition();
+        var plan = new Dictionary<DisplayMonitor, (int From, int To, int LastSet)>();
+        foreach (var m in Monitors.Where(m => m.IsSupported))
+            if (values.ValueFor(m.Id) is { } v && v != m.Brightness) plan[m] = (m.Brightness, v, m.Brightness);
+        if (plan.Count == 0) return;
+        _transition = plan;
+        _transitionStart = DateTime.Now;
+        _transitionLength = length;
+        // Un paso por punto de brillo, pero no más de dos por segundo: DDC/CI es lento.
+        var maxDelta = plan.Values.Max(p => Math.Abs(p.To - p.From));
+        _transitionTimer.Interval = TimeSpan.FromMilliseconds(Math.Clamp(length.TotalMilliseconds / maxDelta, 500, 10_000));
+        _transitionTimer.Start();
+    }
+
+    private void TransitionStep()
+    {
+        if (_transition is null) { _transitionTimer.Stop(); return; }
+        var progress = Math.Min(1, (DateTime.Now - _transitionStart) / _transitionLength);
+        foreach (var (m, p) in _transition.ToList())
+        {
+            // Si alguien lo movió a mano durante la transición, ese monitor queda como lo dejó.
+            if (m.Brightness != p.LastSet || !Monitors.Contains(m)) { _transition.Remove(m); continue; }
+            var v = (int)Math.Round(p.From + (p.To - p.From) * progress);
+            m.Brightness = v;
+            _transition[m] = p with { LastSet = m.Brightness };
+        }
+        if (progress >= 1 || _transition.Count == 0) CancelTransition();
+        StateChanged?.Invoke();
+    }
+
+    private void CancelTransition()
+    {
+        _transitionTimer.Stop();
+        _transition = null;
     }
 
     /// <summary>
@@ -416,7 +477,7 @@ public sealed class BrightnessService : IDisposable
             if (_scheduleByMonitor.TryGetValue(m.Id, out var received) && received == key) continue;
             _scheduleByMonitor[m.Id] = key;
             if (values.ValueFor(m.Id) is not { } v) continue;
-            Log.Info($"Horario de brillo {active.Entry.Time}: {m.Name} se conectó después, se pone en {v}%");
+            Log.Info($"Horario de brillo {BrightnessSchedule.TimeLabel(active.Entry)}: {m.Name} se conectó después, se pone en {v}%");
             m.Brightness = v;
         }
     }
@@ -424,6 +485,7 @@ public sealed class BrightnessService : IDisposable
     public void Dispose()
     {
         _scheduleTimer.Stop();
+        CancelTransition();
         foreach (var m in Monitors) Release(m);
     }
 }

@@ -12,11 +12,7 @@ public partial class AwakePage : UserControl
     public AwakePage()
     {
         InitializeComponent();
-        DurationCombo.ItemsSource = new[]
-        {
-            new Duration(L.T("Indefinido"), 0), new Duration(L.T("30 minutos"), 30), new Duration(L.T("1 hora"), 60),
-            new Duration(L.T("2 horas"), 120), new Duration(L.T("4 horas"), 240), new Duration(L.T("8 horas"), 480),
-        };
+        DurationCombo.ItemsSource = Prisma.App.Tools.AwakeService.Durations.Select(d => new Duration(d.Label, d.Minutes)).ToList();
         DataContext = S.Settings.App.Awake;
         Loaded += (_, _) => { S.Awake.Changed += Refresh; Refresh(); };
         Unloaded += (_, _) => S.Awake.Changed -= Refresh;

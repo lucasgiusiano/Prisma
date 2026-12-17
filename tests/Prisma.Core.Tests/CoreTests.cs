@@ -350,3 +350,43 @@ public class CorruptFileTests
         finally { Directory.Delete(dir, recursive: true); }
     }
 }
+
+public class SunTimesTests
+{
+    private static TimeZoneInfo Utc(int hours) =>
+        TimeZoneInfo.CreateCustomTimeZone($"test{hours}", TimeSpan.FromHours(hours), "test", "test");
+
+    private static void Near(int h, int m, DateTime actual) =>
+        Assert.InRange(Math.Abs((actual.TimeOfDay - new TimeSpan(h, m, 0)).TotalMinutes), 0, 4);
+
+    [Fact]
+    public void Montevideo()
+    {
+        var sun = SunTimes.For(new DateOnly(2026, 12, 21), new GeoPoint(-34.9, -56.16), Utc(-3))!.Value;
+        Near(5, 29, sun.Sunrise);
+        Near(19, 55, sun.Sunset);
+    }
+
+    [Fact]
+    public void London()
+    {
+        var sun = SunTimes.For(new DateOnly(2026, 6, 21), new GeoPoint(51.5, -0.13), Utc(1))!.Value;
+        Near(4, 43, sun.Sunrise);
+        Near(21, 21, sun.Sunset);
+    }
+
+    [Fact]
+    public void PolarNight() =>
+        Assert.Null(SunTimes.For(new DateOnly(2026, 12, 21), new GeoPoint(69.65, 18.96), Utc(1)));
+
+    [Fact]
+    public void ScheduleFollowsTheSun()
+    {
+        var where = new GeoPoint(-34.9, -56.16);
+        var sunset = new BrightnessScheduleEntry { Anchor = ScheduleAnchor.Sunset, OffsetMinutes = -30, Preset = "Noche" };
+        Assert.False(BrightnessSchedule.IsUsable(sunset)); // sin ubicación no sabe cuándo
+        Assert.True(BrightnessSchedule.IsUsable(sunset, where));
+        var at = BrightnessSchedule.OccurrenceOn(sunset, new DateOnly(2026, 12, 21), where, Utc(-3))!.Value;
+        Near(19, 25, at);
+    }
+}

@@ -1,0 +1,34 @@
+<Window x:Class="Prisma.App.UI.RuleEditorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="clr-namespace:Prisma.App.Localization"
+        xmlns:c="clr-namespace:Prisma.App.UI.Controls"
+        Title="{l:T 'Regla por app'}" Width="640" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{StaticResource BgElevated}" Foreground="{StaticResource TextPrimary}"
+        FontFamily="{StaticResource UiFont}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="860">
+        <StackPanel Margin="28,22,28,22">
+            <TextBlock x:Name="Heading" Text="{l:T 'Nueva regla'}" Style="{StaticResource PageTitle}" FontSize="22" />
+            <TextBlock Style="{StaticResource PageSubtitle}" Margin="0,0,0,16"
+                       Text="{l:T 'Cuando esta app es la que se ve en el monitor, la barra usa esta apariencia en lugar de la del estado.'}" />
+
+            <c:SettingRow Icon="&#xE71D;" Title="{l:T 'Se reconoce por'}">
+                <ComboBox x:Name="KindCombo" Width="220" DisplayMemberPath="Label" SelectedValuePath="Value" SelectionChanged="KindCombo_Changed" />
+            </c:SettingRow>
+            <c:SettingRow x:Name="ValueRow" Icon="&#xE8A5;" Title="{l:T 'Valor'}">
+                <ComboBox x:Name="ValueBox" Width="260" IsEditable="True" />
+            </c:SettingRow>
+
+            <TextBlock Text="{l:T 'Apariencia'}" Style="{StaticResource Section}" Margin="2,16,0,0" />
+            <ContentControl x:Name="AppearanceHost" />
+
+            <TextBlock x:Name="ErrorText" Foreground="{StaticResource Bad}" Margin="2,10,0,0" TextWrapping="Wrap" Visibility="Collapsed" />
+
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+                <Button Content="{l:T 'Cancelar'}" Padding="18,7" Margin="0,0,8,0" IsCancel="True" />
+                <Button Content="{l:T 'Guardar'}" Style="{StaticResource AccentButton}" Padding="22,7" IsDefault="True" Click="Save_Click" />
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</Window>

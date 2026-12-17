@@ -16,22 +16,37 @@ public static class BrightnessSchedule
     public static bool TryParseTime(string? text, out TimeOnly time) =>
         TimeOnly.TryParseExact(text?.Trim(), ["HH:mm", "H:mm"], CultureInfo.InvariantCulture, DateTimeStyles.None, out time);
 
-    /// <summary>Activo, con hora válida y con algo para aplicar.</summary>
-    public static bool IsUsable(BrightnessScheduleEntry e) =>
-        e.Enabled && TryParseTime(e.Time, out _) &&
+    /// <summary>Activo, con hora válida (o ubicación, si va con el sol) y con algo para aplicar.</summary>
+    public static bool IsUsable(BrightnessScheduleEntry e, GeoPoint? where = null) =>
+        e.Enabled &&
+        (e.Anchor == ScheduleAnchor.Clock ? TryParseTime(e.Time, out _) : where is { IsValid: true }) &&
         (e.Target == ScheduleTarget.Preset ? !string.IsNullOrWhiteSpace(e.Preset) : e.HasValues());
 
+    /// <summary>
+    /// Momento en que el horario corre el día <paramref name="date"/>, o null si ese día no corre (día no
+    /// marcado, o el sol no sale ni se pone). Los atados al sol se corren <see cref="BrightnessScheduleEntry.OffsetMinutes"/>.
+    /// </summary>
+    public static DateTime? OccurrenceOn(BrightnessScheduleEntry e, DateOnly date, GeoPoint? where = null, TimeZoneInfo? zone = null)
+    {
+        if (!e.RunsOn(date.DayOfWeek)) return null;
+        if (e.Anchor == ScheduleAnchor.Clock)
+            return TryParseTime(e.Time, out var t) ? date.ToDateTime(t) : null;
+        if (where is not { IsValid: true } p || SunTimes.For(date, p, zone ?? TimeZoneInfo.Local) is not { } sun) return null;
+        var at = (e.Anchor == ScheduleAnchor.Sunrise ? sun.Sunrise : sun.Sunset).AddMinutes(e.OffsetMinutes);
+        // Sin segundos: la clave de la ejecución es por minuto.
+        return new DateTime(at.Year, at.Month, at.Day, at.Hour, at.Minute, 0);
+    }
+
     /// <summary>Horario vigente: la última ejecución que ya pasó (mirando hasta una semana atrás).</summary>
-    public static ScheduleOccurrence? ActiveAt(IEnumerable<BrightnessScheduleEntry> entries, DateTime now)
+    public static ScheduleOccurrence? ActiveAt(IEnumerable<BrightnessScheduleEntry> entries, DateTime now, GeoPoint? where = null)
     {
         ScheduleOccurrence? best = null;
-        foreach (var e in entries.Where(IsUsable))
+        var today = DateOnly.FromDateTime(now);
+        foreach (var e in entries.Where(e => IsUsable(e, where)))
         {
-            TryParseTime(e.Time, out var t);
             for (var d = 0; d <= 7; d++)
             {
-                var at = now.Date.AddDays(-d) + t.ToTimeSpan();
-                if (at > now || !e.RunsOn(at.DayOfWeek)) continue;
+                if (OccurrenceOn(e, today.AddDays(-d), where) is not { } at || at > now) continue;
                 if (best is null || at > best.At) best = new(e, at);
                 break;
             }
@@ -40,21 +55,38 @@ public static class BrightnessSchedule
     }
 
     /// <summary>Próxima ejecución después de <paramref name="now"/>.</summary>
-    public static ScheduleOccurrence? NextAfter(IEnumerable<BrightnessScheduleEntry> entries, DateTime now)
+    public static ScheduleOccurrence? NextAfter(IEnumerable<BrightnessScheduleEntry> entries, DateTime now, GeoPoint? where = null)
     {
         ScheduleOccurrence? best = null;
-        foreach (var e in entries.Where(IsUsable))
+        var today = DateOnly.FromDateTime(now);
+        foreach (var e in entries.Where(e => IsUsable(e, where)))
         {
-            TryParseTime(e.Time, out var t);
             for (var d = 0; d <= 7; d++)
             {
-                var at = now.Date.AddDays(d) + t.ToTimeSpan();
-                if (at <= now || !e.RunsOn(at.DayOfWeek)) continue;
+                if (OccurrenceOn(e, today.AddDays(d), where) is not { } at || at <= now) continue;
                 if (best is null || at < best.At) best = new(e, at);
                 break;
             }
         }
         return best;
+    }
+
+    /// <summary>Cuándo corre, para mostrar: "08:00", "Amanecer", "Atardecer −30 min".</summary>
+    public static string TimeLabel(BrightnessScheduleEntry e)
+    {
+        if (e.Anchor == ScheduleAnchor.Clock) return e.Time;
+        var name = e.Anchor == ScheduleAnchor.Sunrise ? L.T("Amanecer") : L.T("Atardecer");
+        return e.OffsetMinutes == 0 ? name : $"{name} {(e.OffsetMinutes > 0 ? "+" : "−")}{Math.Abs(e.OffsetMinutes)} min";
+    }
+
+    /// <summary>Para ordenar la lista: la hora de hoy (los atados al sol, la de hoy si hay ubicación).</summary>
+    public static TimeOnly SortKey(BrightnessScheduleEntry e, GeoPoint? where)
+    {
+        if (e.Anchor == ScheduleAnchor.Clock) return TryParseTime(e.Time, out var t) ? t : TimeOnly.MaxValue;
+        var probe = new BrightnessScheduleEntry { Anchor = e.Anchor, OffsetMinutes = e.OffsetMinutes };
+        return OccurrenceOn(probe, DateOnly.FromDateTime(DateTime.Now), where) is { } at
+            ? TimeOnly.FromDateTime(at)
+            : e.Anchor == ScheduleAnchor.Sunrise ? new TimeOnly(6, 0) : new TimeOnly(19, 0);
     }
 
     /// <summary>

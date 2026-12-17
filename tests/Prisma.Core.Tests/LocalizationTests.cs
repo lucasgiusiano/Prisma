@@ -19,7 +19,10 @@ public class LocalizationTests
     [InlineData("", "pt-PT", "pt-BR")]
     [InlineData("", "de-AT", "de")]
     [InlineData("", "fr-CA", "fr")]
-    [InlineData("", "ja-JP", "en")]
+    [InlineData("", "ja-JP", "ja")]
+    [InlineData("", "zh-CN", "zh-Hans")]
+    [InlineData("", "ru-RU", "ru")]
+    [InlineData("", "ko-KR", "en")]
     [InlineData("it", "en-US", "it")]
     [InlineData("xx", "fr-FR", "fr")]
     public void Resolves(string setting, string culture, string expected) =>

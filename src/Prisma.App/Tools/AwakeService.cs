@@ -15,13 +15,22 @@ public sealed class AwakeService : IDisposable
     public DateTime? Until { get; private set; }
 
     public event Action? Changed;
+    /// <summary>Terminó solo, porque se cumplió la duración (no cuando lo apaga el usuario).</summary>
+    public event Action? Expired;
+
+    /// <summary>Duraciones que se ofrecen en la configuración y en el panel (0 = indefinido).</summary>
+    public static IReadOnlyList<(string Label, int Minutes)> Durations =>
+    [
+        (L.T("Indefinido"), 0), (L.T("30 minutos"), 30), (L.T("1 hora"), 60),
+        (L.T("2 horas"), 120), (L.T("4 horas"), 240), (L.T("8 horas"), 480),
+    ];
 
     public AwakeService(AwakeSettings settings)
     {
         _settings = settings;
         _timer.Tick += (_, _) =>
         {
-            if (Until is { } u && DateTime.Now >= u) Stop();
+            if (Until is { } u && DateTime.Now >= u) { Stop(); Expired?.Invoke(); }
             else Changed?.Invoke();
         };
     }

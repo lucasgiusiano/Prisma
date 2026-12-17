@@ -27,6 +27,7 @@
                                 <ColumnDefinition Width="220" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="44" />
+                                <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <TextBlock Style="{StaticResource Icon}" Text="&#xE7F4;" FontSize="20" Margin="0,0,16,0" />
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
@@ -36,6 +37,9 @@
                             <Slider Grid.Column="2" Minimum="0" Maximum="100" IsSnapToTickEnabled="True" TickFrequency="1"
                                     IsMoveToPointEnabled="True" Value="{Binding Brightness, Mode=TwoWay}" VerticalAlignment="Center" />
                             <TextBlock Grid.Column="3" Text="{Binding Brightness}" TextAlignment="Right" VerticalAlignment="Center" FontSize="14" />
+                            <CheckBox Grid.Column="4" Margin="16,0,0,0" VerticalAlignment="Center" Tag="{Binding Id}"
+                                      Content="{l:T 'En el panel'}" ToolTip="{l:T 'Mostrar este monitor en el panel rápido. Oculto, lo siguen cambiando los atajos y los horarios.'}"
+                                      Loaded="PanelCheck_Loaded" Click="PanelCheck_Click" />
                         </Grid>
                     </Border>
                 </DataTemplate>
@@ -118,6 +122,17 @@
         <TextBlock Text="{l:T 'Programación'}" Style="{StaticResource Section}" />
         <c:SettingRow Icon="&#xE823;" Title="{l:T 'Cambiar el brillo según la hora'}" Description="{l:T 'Si lo cambiás a mano, se respeta hasta el próximo horario.'}">
             <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ScheduleEnabled}" Click="ScheduleSwitch_Click" />
+        </c:SettingRow>
+        <c:SettingRow Icon="&#xE916;" Title="{l:T 'Transición'}" Description="{l:T 'Cuánto tarda el brillo en llegar al de un horario nuevo. Si lo movés a mano mientras tanto, se detiene.'}">
+            <ComboBox x:Name="TransitionCombo" Width="170" DisplayMemberPath="Label" SelectedValuePath="Value"
+                      SelectedValue="{Binding TransitionSeconds}" />
+        </c:SettingRow>
+        <c:SettingRow Icon="&#xE707;" Title="{l:T 'Ubicación'}"
+                      Description="{l:T 'Para los horarios al amanecer y al atardecer. Latitud y longitud, por ejemplo -34.90, -56.16 (en un mapa, clic derecho sobre tu ciudad). Solo se guarda en esta PC.'}">
+            <StackPanel>
+                <TextBox x:Name="LocationBox" Width="190" LostFocus="LocationBox_LostFocus" KeyDown="LocationBox_KeyDown" />
+                <TextBlock x:Name="SunText" Style="{StaticResource Caption}" Margin="0,4,0,0" TextAlignment="Right" />
+            </StackPanel>
         </c:SettingRow>
         <Border x:Name="ScheduleStatusCard" Background="{StaticResource AccentSoft}" CornerRadius="8" Padding="14,9" Margin="0,0,0,4">
             <StackPanel Orientation="Horizontal">

@@ -61,7 +61,7 @@ Rutas relativas a `src/Prisma.App`, salvo las que empiezan con `Core/` (`src/Pri
 |---|---|
 | **General** | |
 | Arranque, instancia única, errores no controlados | `App.xaml.cs` |
-| Qué servicio se conecta con cuál, registro de atajos, clics en el ícono (doble clic → configuración), menú de clic derecho, tooltip | `Services/AppServices.cs` |
+| Qué servicio se conecta con cuál, registro de atajos, clics en el ícono (doble clic → configuración), menú de clic derecho (dispositivos y niveles de brillo), tooltip | `Services/AppServices.cs` |
 | Una opción de configuración | `Core/Settings/AppSettings.cs` (audio: `AudioSettings.cs`) y su página en `UI/Pages/` |
 | Cómo se guarda o se detectan cambios | `Services/SettingsService.cs`, `Core/Settings/JsonStore.cs` |
 | Inicio con Windows | `Services/AutoStart.cs` (clave `Run` o, en la Store, `StartupTask`) |
@@ -74,7 +74,8 @@ Rutas relativas a `src/Prisma.App`, salvo las que empiezan con `Core/` (`src/Pri
 | Parseo de atajos y conflictos | `Interop/HotkeyManager.cs`, `Interop/KnownShortcuts.cs`, `UI/Controls/HotkeyBox.cs` |
 | P/Invoke de Win32 | `Interop/Native.cs` |
 | **Panel rápido (clic izquierdo)** | |
-| Diseño, pestañas, posición, botones | `UI/FlyoutWindow.xaml` y `.xaml.cs` |
+| Diseño, pestañas, posición, botones, rueda del mouse en los sliders, menú de duración de «Mantener despierto» (clic derecho) | `UI/FlyoutWindow.xaml` y `.xaml.cs` |
+| Qué monitores se ven en el panel | `BrightnessSettings.HiddenMonitors`, casilla «En el panel» de `UI/Pages/BrightnessPage` |
 | Nivel resaltado y texto del horario | `FlyoutWindow.RefreshBrightness` → `BrightnessService.CurrentPreset` → `BrightnessSchedule.MatchPreset` |
 | Filas del mezclador | `UI/Mixer/MixerController.cs`, `MixerViewModels.cs` |
 | **Configuración** | |
@@ -86,7 +87,9 @@ Rutas relativas a `src/Prisma.App`, salvo las que empiezan con `Core/` (`src/Pri
 | Aviso de cambio de dispositivo | `UI/DeviceToastWindow.cs` |
 | **Brillo** | |
 | Detección, lectura y escritura | `Brightness/BrightnessService.cs`, `DisplayMonitor.cs`, `DisplayConfig.cs` (nombres) |
-| Qué horario toca y cuál sigue | `Core/Brightness/BrightnessSchedule.cs` |
+| Qué horario toca y cuál sigue (hora fija, amanecer o atardecer) | `Core/Brightness/BrightnessSchedule.cs` |
+| Hora del amanecer y del atardecer | `Core/Brightness/SunTimes.cs`; la ubicación, en `BrightnessPage` («Ubicación») |
+| Transición gradual entre horarios | `BrightnessService.StartTransition` / `TransitionStep` |
 | Editores de nivel y horario | `UI/PresetEditorWindow`, `UI/ScheduleEditorWindow`, `UI/Controls/LevelEditor` |
 | **Audio** | |
 | Listar y cambiar dispositivos, paso «Silencio» | `Audio/AudioService.cs` |
@@ -98,11 +101,12 @@ Rutas relativas a `src/Prisma.App`, salvo las que empiezan con `Core/` (`src/Pri
 | Qué estado corresponde (prioridades y reglas) | `Core/Taskbar/TaskbarStateResolver.cs` |
 | Qué ventanas cuentan | `Taskbar/WindowTracker.cs` |
 | Aplicar el efecto | `Taskbar/TaskbarService.cs` |
+| Editar estados y reglas por app desde la UI | `UI/Pages/AppearanceEditor` (lista de reglas) y `UI/RuleEditorWindow` |
 | Inyección, salud, modo seguro | `Taskbar/TapClient.cs` |
 | Elementos XAML dentro de explorer | `native/ExplorerTap/ExplorerTap.cpp` |
 | **Herramientas** | |
-| Captura, lupa y selección | `Capture/ScreenCapture.cs`, `Capture/OverlaySession.cs` |
-| Color, OCR, mantener despierto | `Tools/*Service.cs` |
+| Captura, lupa y selección (flechas: un píxel; Enter: tomar el color) | `Capture/ScreenCapture.cs`, `Capture/OverlaySession.cs` |
+| Color, OCR, mantener despierto (duraciones y aviso al terminar: `AwakeService.Durations`, `Expired`) | `Tools/*Service.cs` |
 | Formatos de color | `Core/Colors/ColorFormats.cs` |
 | **Diagnóstico** | `Services/ReportService.cs`, `Core/Diagnostics/Report.cs` |
 
@@ -139,7 +143,7 @@ Los avisos entre partes son eventos de C# comunes. Quien muestra estado en panta
 
 **Brillo.** El slider cambia `DisplayMonitor.Brightness` → `Request` → un escritor por monitor en segundo plano. Si llegan varios valores seguidos solo se manda el último, porque DDC/CI es lento. Al volver a detectar los monitores, los escritores en curso pasan al monitor nuevo, porque el handle anterior se libera.
 
-**Horarios.** Un timer de 30 s busca el último horario que ya pasó (hasta una semana atrás). Cada ejecución tiene una clave (id + fecha) y se aplica **una sola vez**. Por eso un ajuste manual dura hasta el próximo horario, y por eso al reiniciar Prisma se aplica de nuevo el vigente. `_scheduleByMonitor` recuerda qué horario recibió cada monitor: si uno se conecta después, o no aceptó el cambio, `CatchUpSchedule` lo pone al día en la siguiente detección sin tocar a los demás.
+**Horarios.** Un timer de 30 s busca el último horario que ya pasó (hasta una semana atrás). Un horario de amanecer o atardecer calcula su hora de cada día con `SunTimes` y la ubicación guardada (más el desfase en minutos); sin ubicación, no se ejecuta. Si el timer encuentra un horario nuevo y hay `TransitionSeconds`, el brillo va del valor actual al nuevo en pasos (entre 0,5 y 10 s cada uno); un monitor que se mueve a mano durante la transición sale de ella. Cada ejecución tiene una clave (id + fecha) y se aplica **una sola vez**. Por eso un ajuste manual dura hasta el próximo horario, y por eso al reiniciar Prisma se aplica de nuevo el vigente. `_scheduleByMonitor` recuerda qué horario recibió cada monitor: si uno se conecta después, o no aceptó el cambio, `CatchUpSchedule` lo pone al día en la siguiente detección sin tocar a los demás.
 
 **Nivel resaltado en el panel.** Se deduce del brillo real, con 1 punto de tolerancia. No indica el último botón tocado. Si dos niveles coinciden, gana el último aplicado y después el del horario.
 
@@ -183,7 +187,10 @@ Los avisos entre partes son eventos de C# comunes. Quien muestra estado en panta
 | Un monitor que reaparece solo recibe el horario si se lo perdió | Reaplicarlo siempre pisaría un ajuste manual en cada reconexión breve |
 | Traducción estilo gettext: el texto en español es la clave, en JSON embebidos en `Prisma.Core` | Los `.resx` obligan a inventar un identificador por texto y separan el texto del código; con la clave en español el código se sigue leyendo igual y lo que falte se ve en español. Va en `Prisma.Core` para que los textos de ahí (días, horarios) también se traduzcan y se puedan testear |
 | Logs, reportes de diagnóstico y textos de los issues quedan en español | Son para el desarrollador, no para el usuario |
-| Idiomas: es, en, pt-BR, fr, de, it. «Automático» cae en inglés si Windows está en otro idioma | Los más usados en Windows con alfabeto latino. Inglés es el más probable de entender |
+| Idiomas: es, en, pt-BR, fr, de, it, zh-Hans, ja, ru. «Automático» cae en inglés si Windows está en otro idioma; cualquier chino cae en zh-Hans | Los más usados en Windows. Inglés es el más probable de entender |
+| Amanecer y atardecer con ubicación escrita a mano, calculados sin red | Pedir la ubicación a Windows exige un permiso y consultar un servicio contradiría la política de privacidad. La ecuación de salida del sol da ±2 min, de sobra para el brillo |
+| La transición gradual solo corre cuando cambia el horario con Prisma abierto | Al arrancar o al volver de la suspensión se quiere el brillo correcto ya, no una rampa desde un valor viejo |
+| Ocultar un monitor solo lo saca del panel | Los atajos y los horarios lo siguen cambiando; para no tocarlo está la casilla de cada horario |
 | El idioma se aplica al reiniciar | Traducir en caliente exigiría bindings en cada texto; cambiar de idioma es raro |
 | El paso «Silencio» se guarda en la configuración (`MutedDevice`) | Si Prisma se cierra en silencio, al volver lo retoma y el siguiente atajo lo desactiva. Quitar el silencio al salir subiría el volumen de golpe |
 | Una versión de desarrollo (exe dentro de una carpeta con `Prisma.sln`) no toca el inicio con Windows | Antes, probarla dejaba a Windows arrancando esa copia en vez de la instalada |
@@ -213,15 +220,7 @@ Relevamiento del 2026-12-16, hecho leyendo el código y el log. Sale de leer el 
 
 | # | Idea |
 |---|---|
-| A2 | Niveles de brillo en el menú de clic derecho, como ya están los dispositivos de audio |
-| A3 | Ocultar monitores del panel |
-| A4 | Rueda del mouse sobre los sliders del panel |
-| A5 | Elegir la duración de «Mantener despierto» desde el panel, y avisar cuando termina |
-| A6 | Transición gradual al cambiar de horario |
-| A7 | Horarios según el amanecer y el atardecer |
-| A8 | Editar las reglas por app de la barra desde la UI (hoy, solo en el JSON) |
-| A9 | Flechas del teclado para mover la lupa de a un píxel |
-| A10 | Más idiomas (chino simplificado, japonés, ruso…): agregar el código en `L.Languages`, el JSON y la línea del manifiesto. Las traducciones actuales las hizo Claude: conviene que alguien nativo las revise |
+| A11 | Revisión de las traducciones por hablantes nativos: todas las hizo Claude, y las de zh-Hans, ja y ru son las menos probadas |
 
 ### Para la Store
 
@@ -231,7 +230,7 @@ Lo que falta para publicar el MSIX. Cuando estén todos, se habilita la sección
 |---|---|---|
 | S1 | Probar el MSIX instalado: que la barra se vuelva transparente con el TAP cargado desde `WindowsApps`, que el inicio con Windows funcione, que tome la configuración de una versión zip anterior y que «Abrir carpeta» muestre los archivos. Después, pasar el Windows App Certification Kit (`appcert.exe`, como administrador) | El código ya está (`packaging/`, `AutoStart`, `TapClient`, `ShellPath`), pero sin instalarlo no se probó |
 | S2 | Primer envío en certificación (Store ID `9PP3V7G8XRQS`), con publicación automática al aprobarse: paquete con identidad real, gratis, IARC (Todos / PEGI 3) y la ficha en español (`packaging/store/es/`) | La reserva del nombre vence el 2027-03-17 |
-| S3 | Segundo envío, con el paquete en seis idiomas: la Store pide una ficha por idioma del manifiesto (en, pt-BR, fr, de, it), con su texto, capturas de la app en ese idioma y mockups (`packaging/store/<idioma>/`, como `es/`) | El primer envío se mandó solo en español, antes de traducir la app |
+| S3 | Segundo envío, con el paquete en nueve idiomas: la Store pide una ficha por idioma del manifiesto (en, pt-BR, fr, de, it, zh-Hans, ja, ru), con su texto, capturas de la app en ese idioma y mockups (`packaging/store/<idioma>/`, como `es/`) | El primer envío se mandó solo en español, antes de traducir la app |
 
 ### Distribución
 
