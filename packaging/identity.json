@@ -1,8 +1,8 @@
 {
-  "_comment": "Identidad del paquete. Los valores reales salen de Partner Center → Prisma → Administración de productos → Identidad del producto. Mientras Pending sea true, el paquete sirve para probar en local, no para la Store.",
-  "Pending": true,
-  "IdentityName": "LucasGiusiano.Prisma.Dev",
-  "Publisher": "CN=Prisma Dev",
+  "_comment": "Identidad del paquete, de Partner Center → Prisma → Administración de productos → Identidad del producto (Store ID 9PP3V7G8XRQS). Si Pending es true, el paquete solo sirve para probar en local.",
+  "Pending": false,
+  "IdentityName": "LucasGiusiano.PrismaTaskbarMonitorTools",
+  "Publisher": "CN=72910066-0BAF-4DF0-AB97-9650E951337B",
   "PublisherDisplayName": "Lucas Giusiano",
-  "DisplayName": "Prisma"
+  "DisplayName": "Prisma: Taskbar & Monitor Tools"
 }

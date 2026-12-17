@@ -227,8 +227,7 @@ Lo que falta para publicar el MSIX. Cuando estén todos, se habilita la sección
 | # | Qué | Por qué |
 |---|---|---|
 | S1 | Probar el MSIX instalado: que la barra se vuelva transparente con el TAP cargado desde `WindowsApps`, que el inicio con Windows funcione, que tome la configuración de una versión zip anterior y que «Abrir carpeta» muestre los archivos. Después, pasar el Windows App Certification Kit (`appcert.exe`, como administrador) | El código ya está (`packaging/`, `AutoStart`, `TapClient`, `ShellPath`), pero sin instalarlo no se probó |
-| S2 | Poner la identidad real en `packaging/identity.json` y `Pending: false` | Sale de Partner Center → Identidad del producto. El nombre ya está reservado; hay que enviar antes del 2027-03-17 o se pierde |
-| S3 | Ficha: capturas, clasificación IARC, notas para el revisor sobre la inyección en explorer y el uso de `runFullTrust`. La política de privacidad ya está en <https://prisma.lucasgiusiano.uy/privacidad> | Requisitos de Partner Center |
+| S3 | Enviar a certificación el primer envío (Store ID `9PP3V7G8XRQS`). Ya están cargados el paquete con la identidad real, precio gratis, propiedades, clasificación IARC (Todos / PEGI 3), la ficha en español (`packaging/store/es/`) y las notas para el revisor | La reserva del nombre vence el 2027-03-17 |
 | S4 | Íconos con `targetsize` para la barra de tareas y el menú Inicio | Hoy hay un solo tamaño por logo: Windows los escala. Hace falta generar `resources.pri` con `makepri` |
 
 ### Distribución
