@@ -195,24 +195,23 @@ public sealed class TaskbarService : IDisposable
                     changed = true;
                     Apply(tb, result.Appearance);
                 }
+
+                // Cada barra con lo suyo (TAP v3). Un TAP viejo lo ignora y usa lo de abajo.
+                var look = TapLook(result.Appearance);
+                var radius = Math.Clamp((int)Math.Round(result.Appearance.BlurRadius), 0, TapProtocol.RADIUS_MAX);
+                Tap.SetTaskbar(tb, TapProtocol.PackLook(look.Argb, look.Flags, look.Mode, radius));
             }
 
             foreach (var dead in _current.Keys.Where(k => !taskbars.Contains(k)).ToList()) _current.Remove(dead);
+            Tap.ForgetTaskbarsExcept(taskbars);
 
+            // Estado por defecto del TAP: el de la barra principal. Es el único que entiende un TAP v1/v2,
+            // y el que usa uno v3 para los elementos que no pudo asociar a una barra.
             if (primaryResult is { } p)
             {
-                var accent = p.Appearance.Accent;
-                uint flags = 0;
-                if (accent != AccentType.Normal && !UsesXamlBackdrop(accent)) flags |= TapProtocol.FLAG_HIDE_FILL;
-                if (!p.Appearance.ShowLine) flags |= TapProtocol.FLAG_HIDE_STROKE;
-                if (!p.Appearance.ShowPeek) flags |= TapProtocol.FLAG_HIDE_PEEK;
-                Tap.SetFlags(flags);
-
-                var tint = HexColor.Parse(p.Appearance.Color);
-                Tap.SetBackdrop(
-                    !UsesXamlBackdrop(accent) ? TapProtocol.BACKDROP_NONE
-                        : accent == AccentType.Blur ? TapProtocol.BACKDROP_BLUR : TapProtocol.BACKDROP_ACRYLIC,
-                    ((uint)tint.A << 24) | ((uint)tint.R << 16) | ((uint)tint.G << 8) | tint.B);
+                var look = TapLook(p.Appearance);
+                Tap.SetFlags(look.Flags);
+                Tap.SetBackdrop(look.Mode, look.Argb);
             }
 
             if (changed) StateChanged?.Invoke();
@@ -223,10 +222,26 @@ public sealed class TaskbarService : IDisposable
         }
     }
 
+    /// <summary>Qué tiene que hacer el TAP con el fondo XAML, la línea y el botón de una barra.</summary>
+    private static (uint Flags, int Mode, uint Argb) TapLook(TaskbarAppearance appearance)
+    {
+        var accent = appearance.Accent;
+        uint flags = 0;
+        if (accent != AccentType.Normal && !UsesXamlBackdrop(accent)) flags |= TapProtocol.FLAG_HIDE_FILL;
+        if (!appearance.ShowLine) flags |= TapProtocol.FLAG_HIDE_STROKE;
+        if (!appearance.ShowPeek) flags |= TapProtocol.FLAG_HIDE_PEEK;
+
+        var mode = !UsesXamlBackdrop(accent) ? TapProtocol.BACKDROP_NONE
+            : accent == AccentType.Blur ? TapProtocol.BACKDROP_BLUR : TapProtocol.BACKDROP_ACRYLIC;
+        var tint = HexColor.Parse(appearance.Color);
+        return (flags, mode, ((uint)tint.A << 24) | ((uint)tint.R << 16) | ((uint)tint.G << 8) | tint.B);
+    }
+
     private static bool SameAppearance(ResolvedAppearance a, ResolvedAppearance b) =>
         a.State == b.State && a.MatchedRule == b.MatchedRule &&
         a.Appearance.Accent == b.Appearance.Accent && a.Appearance.Color == b.Appearance.Color &&
-        a.Appearance.ShowLine == b.Appearance.ShowLine && a.Appearance.ShowPeek == b.Appearance.ShowPeek;
+        a.Appearance.ShowLine == b.Appearance.ShowLine && a.Appearance.ShowPeek == b.Appearance.ShowPeek &&
+        a.Appearance.BlurRadius == b.Appearance.BlurRadius;
 
     private void Reapply()
     {

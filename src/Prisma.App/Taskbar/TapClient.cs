@@ -9,7 +9,8 @@ namespace Prisma.App.Taskbar;
 
 public enum TapState { NotRequired, Disabled, Injecting, Connected, Failed, SafeMode }
 
-public sealed record TapStatus(int Frames, int Fill, int Stroke, int Peek, uint Flags);
+/// <param name="Bound">Elementos que el TAP pudo asociar a su barra (v3). Si es menor que Fill, esas barras usan el estado por defecto.</param>
+public sealed record TapStatus(int Frames, int Fill, int Stroke, int Peek, uint Flags, int Bound);
 
 /// <summary>
 /// Carga PrismaExplorerTap.dll en explorer.exe (XAML Diagnostics), le manda los flags y
@@ -33,6 +34,7 @@ public sealed class TapClient : IDisposable
 
     private uint _flags;
     private (int Mode, uint Argb) _backdrop;
+    private readonly Dictionary<IntPtr, ulong> _looks = new();
     private string? _lastDump;
     private Action<string>? _dumpWaiter;
     private int _injectAttempt;
@@ -45,6 +47,8 @@ public sealed class TapClient : IDisposable
     public int TapVersion { get; private set; }
     /// <summary>¿El TAP cargado sabe reemplazar el pincel del fondo (desenfoque/acrílico en Windows 11)?</summary>
     public bool SupportsBackdrop => State == TapState.Connected && TapVersion >= TapProtocol.BackdropMinVersion;
+    /// <summary>¿El TAP cargado acepta un estado por barra y el radio del desenfoque?</summary>
+    public bool SupportsPerTaskbar => State == TapState.Connected && TapVersion >= TapProtocol.PerTaskbarMinVersion;
 
     public event Action? StateChanged;
 
@@ -116,6 +120,7 @@ public sealed class TapClient : IDisposable
     {
         SendFlags(0, force: true);
         SendBackdrop((TapProtocol.BACKDROP_NONE, 0), force: true);
+        ClearTaskbars();
         _helloTimeout.Stop();
         _healthTimer.Stop();
         if (State is TapState.Connected or TapState.Injecting) SetState(TapState.Disabled);
@@ -142,6 +147,7 @@ public sealed class TapClient : IDisposable
         }
 
         Status = null;
+        _looks.Clear(); // las barras nuevas tienen otros HWND
         SetState(TapState.Injecting);
         _injectAttempt = 0;
         var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2.5) };
@@ -272,6 +278,36 @@ public sealed class TapClient : IDisposable
             Native.PostMessage(w, TapProtocol.WM_SET_BACKDROP, (IntPtr)backdrop.Mode, (IntPtr)unchecked((int)backdrop.Argb));
     }
 
+    /// <summary>Estado propio de una barra (TAP v3+). Con un TAP viejo el mensaje se ignora.</summary>
+    public void SetTaskbar(IntPtr taskbar, ulong look)
+    {
+        if (_looks.TryGetValue(taskbar, out var prev) && prev == look) return;
+        _looks[taskbar] = look;
+        var w = Native.FindWindowEx(Native.HWND_MESSAGE, IntPtr.Zero, TapProtocol.TapWindowClass, null);
+        if (w != IntPtr.Zero) Native.PostMessage(w, TapProtocol.WM_SET_TASKBAR, taskbar, (IntPtr)(long)look);
+    }
+
+    /// <summary>Olvida las barras que ya no existen (se desconectó un monitor).</summary>
+    public void ForgetTaskbarsExcept(IReadOnlyCollection<IntPtr> alive)
+    {
+        foreach (var dead in _looks.Keys.Where(k => !alive.Contains(k)).ToList()) _looks.Remove(dead);
+    }
+
+    private void ClearTaskbars()
+    {
+        _looks.Clear();
+        var w = Native.FindWindowEx(Native.HWND_MESSAGE, IntPtr.Zero, TapProtocol.TapWindowClass, null);
+        if (w != IntPtr.Zero) Native.PostMessage(w, TapProtocol.WM_SET_TASKBAR, IntPtr.Zero, IntPtr.Zero);
+    }
+
+    private void ResendTaskbars()
+    {
+        var w = Native.FindWindowEx(Native.HWND_MESSAGE, IntPtr.Zero, TapProtocol.TapWindowClass, null);
+        if (w == IntPtr.Zero) return;
+        foreach (var (taskbar, look) in _looks)
+            Native.PostMessage(w, TapProtocol.WM_SET_TASKBAR, taskbar, (IntPtr)(long)look);
+    }
+
     public void RequestDump(Action<string> onDump)
     {
         _dumpWaiter = onDump;
@@ -303,12 +339,15 @@ public sealed class TapClient : IDisposable
                 SetState(TapState.Connected);
                 SendFlags(_flags, force: true);
                 SendBackdrop(_backdrop, force: true);
+                ResendTaskbars();
                 ScheduleHealthCheck();
                 break;
 
             case TapProtocol.CD_STATUS:
                 Status = ParseStatus(text);
                 Log.Debug($"TAP status: {text}");
+                if (SupportsPerTaskbar && Status.Bound < Status.Fill && _sessionIssues.Add("unbound"))
+                    Log.Warn($"TAP: {Status.Fill - Status.Bound} fondo(s) sin barra asociada; usan el estado de la principal ({text})");
                 StateChanged?.Invoke();
                 ScheduleHealthCheck();
                 break;
@@ -350,7 +389,7 @@ public sealed class TapClient : IDisposable
             .Where(p => p.Length == 2)
             .ToDictionary(p => p[0], p => p[1]);
         int I(string k) => map.TryGetValue(k, out var v) && int.TryParse(v, out var n) ? n : 0;
-        return new TapStatus(I("frames"), I("fill"), I("stroke"), I("peek"), (uint)I("flags"));
+        return new TapStatus(I("frames"), I("fill"), I("stroke"), I("peek"), (uint)I("flags"), I("bound"));
     }
 
     private void ScheduleHealthCheck()

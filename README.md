@@ -6,7 +6,7 @@
 
 | Módulo | Reemplaza a | Cómo funciona |
 |---|---|---|
-| **Barra de tareas** | TranslucentTB | Estados por monitor (escritorio, ventana visible, maximizada, Inicio, búsqueda, vista de tareas, ahorro de batería) con `SetWindowCompositionAttribute`. En Windows 11 un TAP nativo (`PrismaExplorerTap.dll`) oculta el fondo XAML de la barra. **Usa el mismo `settings.json` que TranslucentTB** (reglas por app incluidas). |
+| **Barra de tareas** | TranslucentTB | Estados por monitor (escritorio, ventana visible, maximizada, Inicio, búsqueda, vista de tareas, ahorro de batería) con `SetWindowCompositionAttribute`. En Windows 11 un TAP nativo (`PrismaExplorerTap.dll`) reemplaza el fondo XAML de cada barra por separado; el desenfoque tiene intensidad ajustable (`blur_radius`). **Usa el mismo `settings.json` que TranslucentTB** (reglas por app incluidas). |
 | **Brillo** | Twinkle Tray | DDC/CI (`dxva2`) para monitores externos y WMI para la pantalla de notebook. Niveles guardados con atajo, programación por horario y un OSD al usar atajos. El panel marca el nivel que coincide con el brillo actual y muestra el horario vigente y el próximo. |
 | **Audio** | SoundSwitch | Atajo para rotar el dispositivo predeterminado de salida y de entrada entre los que marques (Core Audio + `IPolicyConfig`). Opcional: cambiar también Comunicaciones, saltear desconectados, paso "Silencio", atajo de anterior, atajos directos por dispositivo, cambio automático al conectar, alias, sonido de confirmación, selección desde la bandeja y notificación con íconos Fluent o de Windows. Mezclador por app en el panel (como EarTrumpet): volumen, silencio y medidor de pico por app, mover apps a otro dispositivo y elegir hasta 5 apps fijas. |
 | **Selector de color** | PowerToys Color Picker | Congela la pantalla, lupa con zoom (rueda), copia en HEX/RGB/HSL/HSV/CMYK/Float/Decimal/XAML, historial. |
@@ -72,7 +72,7 @@ Cada reporte trae build de Windows (+ el último build donde funcionó), versió
 
 ## Limitaciones conocidas
 
-- `blur_radius` se conserva en el JSON pero no se aplica: con `SetWindowCompositionAttribute` Windows no deja elegir el radio.
-- La línea superior y el botón "Mostrar escritorio" se ocultan/muestran según el estado de la barra principal (no por monitor).
+- `blur_radius` solo se aplica en Windows 11 con el TAP v3 o posterior. El acrílico usa siempre el radio fijo de Windows.
+- Una DLL del TAP nueva recién se usa después de reiniciar explorer. Con una DLL anterior a la v3, todas las barras usan el estado de la principal.
 - En Windows 10 la barra funciona sin TAP, pero `show_peek` / `show_line` no tienen efecto.
 - La app usa siempre el tema oscuro.

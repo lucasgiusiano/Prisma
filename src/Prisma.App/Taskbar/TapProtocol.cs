@@ -21,6 +21,18 @@ internal static class TapProtocol
     public const int BACKDROP_BLUR = 1;
     public const int BACKDROP_ACRYLIC = 2;
 
+    /// <summary>
+    /// Estado de una barra (desde TAP v3). wParam = HWND de la barra (0 = olvidar todas),
+    /// lParam = <see cref="PackLook"/>. Las barras sin estado propio usan SET_FLAGS + SET_BACKDROP.
+    /// </summary>
+    public const int WM_SET_TASKBAR = Native.WM_APP + 6;
+    public const int PerTaskbarMinVersion = 3;
+    public const int RADIUS_MAX = 250;
+
+    /// <summary>Igual que PRISMA_PACK_LOOK: tinte, flags, fondo y radio del desenfoque en un solo valor.</summary>
+    public static ulong PackLook(uint argb, uint flags, int mode, int radius) =>
+        argb | (ulong)(flags & 0xFF) << 32 | (ulong)((uint)mode & 0xFF) << 40 | (ulong)((uint)radius & 0xFF) << 48;
+
     public const uint FLAG_HIDE_FILL = 0x1;
     public const uint FLAG_HIDE_STROKE = 0x2;
     public const uint FLAG_HIDE_PEEK = 0x4;

@@ -11,6 +11,7 @@ public partial class AppearanceEditor : UserControl
         InitializeComponent();
         DataContext = appearance;
         EnabledRow.Visibility = appearance is OptionalTaskbarAppearance ? Visibility.Visible : Visibility.Collapsed;
+        UpdateBlurRow();
 
         if (appearance is WindowStateAppearance w)
         {
@@ -20,5 +21,15 @@ public partial class AppearanceEditor : UserControl
                 ? "Sin reglas por aplicación. Se agregan en taskbar.json (rules → process_name / window_class / window_title), igual que en TranslucentTB."
                 : $"{count} regla(s) por aplicación definidas en taskbar.json.";
         }
+    }
+
+    private void OnAccentChanged(object sender, SelectionChangedEventArgs e) => UpdateBlurRow();
+
+    // El radio solo lo usa el desenfoque (acrílico tiene el radio fijo de Windows).
+    // Se mira el ComboBox (no el modelo) porque SelectionChanged puede llegar antes que el binding.
+    private void UpdateBlurRow()
+    {
+        if (BlurRow is null || AccentBox is null) return; // durante InitializeComponent
+        BlurRow.Visibility = AccentBox.SelectedValue is AccentType.Blur ? Visibility.Visible : Visibility.Collapsed;
     }
 }

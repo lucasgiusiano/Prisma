@@ -134,9 +134,9 @@ Los avisos entre partes son eventos de C# comunes. Quien muestra estado en panta
 
 **Instalar.** `build.ps1 -Install` publica, le pide a Prisma que se cierre (`Prisma.exe --exit` → `WM_EXIT` a la ventana oculta; si no responde en 5 s, lo termina), reemplaza la carpeta instalada y lo abre. Si la copia falla, vuelve la versión anterior.
 
-**Barra de tareas.** Hooks de eventos de ventanas → espera de 40 ms → `Evaluate` arma la lista de ventanas por monitor → `TaskbarStateResolver` elige la apariencia → se aplica el acento y se le mandan los flags al TAP. Cada 1,5 s se reaplica, porque explorer a veces lo resetea.
+**Barra de tareas.** Hooks de eventos de ventanas → espera de 40 ms → `Evaluate` arma la lista de ventanas por monitor → `TaskbarStateResolver` elige la apariencia de cada barra → se aplica el acento a esa ventana y se le manda al TAP su estado (`WM_SET_TASKBAR`, con el HWND de la barra). Además, el de la principal va como estado por defecto (`SET_FLAGS` + `SET_BACKDROP`): es el único que entiende un TAP v1/v2. Cada 1,5 s se reaplica, porque explorer a veces lo resetea.
 
-**TAP.** `TapClient` copia la DLL a `%LOCALAPPDATA%\Prisma\tap` y la carga en explorer con `InitializeXamlDiagnosticsEx`. La DLL responde HELLO por `WM_COPYDATA` y después informa cuántos elementos encontró. Si falta alguno, se genera un reporte con el árbol XAML. Si Prisma se cierra, la DLL lo detecta y restaura la barra.
+**TAP.** `TapClient` copia la DLL a `%LOCALAPPDATA%\Prisma\tap` y la carga en explorer con `InitializeXamlDiagnosticsEx`. La DLL responde HELLO por `WM_COPYDATA` y después informa cuántos elementos encontró. Cada elemento se asocia a su barra subiendo por el árbol hasta el `DesktopWindowXamlSource` de su isla XAML, cuya ventana raíz es `Shell_TrayWnd` o `Shell_SecondaryTrayWnd`; si no lo encuentra, usa el estado por defecto y el status lo muestra (`bound` < `fill`). Si falta alguno, se genera un reporte con el árbol XAML. Si Prisma se cierra, la DLL lo detecta y restaura la barra.
 
 **Audio.** Core Audio avisa en un hilo del sistema; se pasa al de la UI con una espera de 400 ms. El cambio de predeterminado usa `IPolicyConfig`.
 
@@ -151,7 +151,9 @@ Los avisos entre partes son eventos de C# comunes. Quien muestra estado en panta
 | `Shell_NotifyIcon` directo | No sumar WinForms solo por el ícono |
 | `taskbar.json` idéntico al de TranslucentTB | Importar la configuración existente y seguir usando su documentación |
 | TAP dentro de explorer | En Windows 11 el fondo XAML de la barra tapa el efecto de `SetWindowCompositionAttribute`; hay que ocultarlo desde adentro |
-| Desenfoque con un `AcrylicBrush` en el XAML (TAP v2) | Los acentos Blur y Acrylic de Win32 se ven negros sobre la barra (verificado en el build 26300) |
+| Desenfoque y acrílico como pincel del fondo XAML (TAP v2) | Los acentos Blur y Acrylic de Win32 se ven negros sobre la barra (verificado en el build 26300) |
+| Desenfoque con un `GaussianBlur` propio de Composition (TAP v3); acrílico sigue con `AcrylicBrush` | El `AcrylicBrush` tiene el radio fijo (~30 px) y con tinte 0 casi no deja ver. El efecto se describe a mano (`D2DEffect`) para no meter Win2D en explorer. Si Composition lo rechaza, vuelve al acrílico sin luminosidad |
+| Estado del TAP por barra (TAP v3) | Con un estado global, el secundario recibía el fondo de la principal mezclado con su propio acento |
 | Inyectar una copia de la DLL, con hash en el nombre | explorer la deja bloqueada; así se puede actualizar la app |
 | Modo seguro tras 3 caídas de explorer en 2 minutos | No dejar inutilizable el escritorio si Windows cambia |
 | Reportes que se notifican una vez por build de Windows | La parte frágil depende de detalles internos de Windows; avisa sin molestar en cada arranque |
@@ -180,6 +182,7 @@ Relevamiento del 2026-12-16, hecho leyendo el código y el log. Sale de leer el 
 | C12 | Si falla la captura de pantalla, el selector de color y el OCR no vuelven a abrir hasta reiniciar | `OverlaySession.RunAsync` |
 | C13 | Ejecutar una versión de desarrollo deja el inicio de Windows apuntando a ella | `AutoStart.Apply` |
 | C14 | `HiddenMonitors` existe en la configuración pero nadie la usa | `AppSettings`: implementar (A3) o borrar |
+| C15 | El estado por barra y el desenfoque con radio (TAP v3) compilan pero no se probaron con explorer reiniciado. Si `bound` < `fill` en el log, no se encontró el `DesktopWindowXamlSource` en el árbol | `ExplorerTap.cpp` → `ResolveTaskbar`, `MakeBlurBrush` |
 
 ### Para agregar
 

@@ -7,6 +7,8 @@
 // "mostrar escritorio" según los flags que manda Prisma.exe.
 // Desde v2 también puede reemplazar el pincel de ese fondo por un AcrylicBrush (desenfoque
 // real con el tinte que elige el usuario), porque en Windows 11 el acento BlurBehind se ve negro.
+// Desde v3 cada barra (un monitor cada una) tiene su propio estado, y el desenfoque es un
+// pincel propio (GaussianBlur de Composition) con el radio de blur_radius.
 //
 // Si una actualización de Windows cambia los nombres/tipos de estos elementos, el TAP
 // lo detecta (status con fill=0, etc.) y Prisma genera un reporte con el árbol XAML.
@@ -16,14 +18,22 @@
 #include <unknwn.h>
 #include <ocidl.h>
 #include <xamlOM.h>
+#include <initguid.h>
+#include <d2d1_1.h>
+#include <d2d1effects.h>
+#include <windows.graphics.effects.interop.h>
+#include <windows.ui.xaml.hosting.desktopwindowxamlsource.h>
 
 #include <winrt/base.h>
 #undef GetCurrentTime // macro de windows.h que choca con Windows.UI.Xaml.Media.Animation
 #include <winrt/Windows.Foundation.h>
+#include <winrt/Windows.Graphics.Effects.h>
 #include <winrt/Windows.System.h>
 #include <winrt/Windows.UI.h>
+#include <winrt/Windows.UI.Composition.h>
 #include <winrt/Windows.UI.Xaml.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
+#include <winrt/Windows.UI.Xaml.Hosting.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
 #include <winrt/Windows.UI.Xaml.Shapes.h>
 
@@ -41,6 +51,9 @@
 
 namespace wux = winrt::Windows::UI::Xaml;
 namespace wuxm = winrt::Windows::UI::Xaml::Media;
+namespace wuc = winrt::Windows::UI::Composition;
+namespace wge = winrt::Windows::Graphics::Effects;
+namespace wf = winrt::Windows::Foundation;
 using winrt::Windows::System::DispatcherQueue;
 
 namespace
@@ -66,10 +79,31 @@ namespace
         double originalOpacity{ 1.0 };
         wux::Visibility originalVisibility{ wux::Visibility::Visible };
 
+        // Barra (Shell_TrayWnd / Shell_SecondaryTrayWnd) a la que pertenece. Se resuelve en el hilo XAML.
+        HWND taskbar{ nullptr };
+        bool taskbarLogged{ false };
+
         // Solo Role::Fill: pincel de Windows y el que pusimos nosotros (si hay).
         wuxm::Brush originalBrush{ nullptr };
         wuxm::Brush appliedBrush{ nullptr };
         uint64_t appliedKey{ 0 };
+    };
+
+    // Estado pedido para una barra: lo que viene empaquetado en PRISMA_PACK_LOOK.
+    struct Look
+    {
+        uint32_t argb{};
+        uint32_t flags{};
+        uint32_t mode{};
+        uint32_t radius{};
+
+        static Look Unpack(uint64_t v)
+        {
+            return { static_cast<uint32_t>(v), static_cast<uint32_t>((v >> 32) & 0xFF),
+                     static_cast<uint32_t>((v >> 40) & 0xFF), static_cast<uint32_t>((v >> 48) & 0xFF) };
+        }
+        // Lo que define el pincel (sin los flags): si no cambia, se reutiliza el pincel aplicado.
+        uint64_t BrushKey() const { return PRISMA_PACK_LOOK(argb, 0, mode, radius); }
     };
 
     struct NodeInfo
@@ -96,12 +130,19 @@ namespace
     std::unordered_map<InstanceHandle, NodeInfo> g_nodes;
     std::vector<std::shared_ptr<Tracked>> g_tracked;
     std::vector<FrameInfo> g_frames;
+    // Nodos DesktopWindowXamlSource: cada barra es una isla XAML, y su ventana sale de acá.
+    std::unordered_map<InstanceHandle, winrt::com_ptr<IDesktopWindowXamlSourceNative>> g_sources;
+    // Estado por barra (v3), indexado por la ventana de la barra.
+    std::unordered_map<HWND, uint64_t> g_looks;
 
+    // Estado por defecto (v1/v2): para barras sin estado propio.
     std::atomic<uint32_t> g_flags{ 0 };
     // (modo << 32) | color ARGB, para leerlos juntos sin lock.
     std::atomic<uint64_t> g_backdrop{ 0 };
 
     uint32_t BackdropMode(uint64_t b) { return static_cast<uint32_t>(b >> 32); }
+
+    constexpr wchar_t XamlSourceType[] = L"Windows.UI.Xaml.Hosting.DesktopWindowXamlSource";
     std::atomic<HWND> g_tapWindow{ nullptr };
     std::atomic<DWORD> g_pendingPid{ 0 };
 
@@ -172,13 +213,14 @@ namespace
 
     std::wstring BuildStatus()
     {
-        int frames = 0, fill = 0, stroke = 0, peek = 0;
+        int frames = 0, fill = 0, stroke = 0, peek = 0, bound = 0;
         {
             std::lock_guard lock(g_mutex);
             for (auto& f : g_frames) if (f.element.get()) ++frames;
             for (auto& t : g_tracked)
             {
                 if (!t->element.get()) continue;
+                if (t->taskbar) ++bound;
                 switch (t->role)
                 {
                 case Role::Fill: ++fill; break;
@@ -187,9 +229,9 @@ namespace
                 }
             }
         }
-        wchar_t buf[160];
-        swprintf_s(buf, L"frames=%d;fill=%d;stroke=%d;peek=%d;flags=%u;backdrop=%u",
-            frames, fill, stroke, peek, g_flags.load(), BackdropMode(g_backdrop.load()));
+        wchar_t buf[192];
+        swprintf_s(buf, L"frames=%d;fill=%d;stroke=%d;peek=%d;flags=%u;backdrop=%u;bound=%d",
+            frames, fill, stroke, peek, g_flags.load(), BackdropMode(g_backdrop.load()), bound);
         return buf;
     }
 
@@ -204,6 +246,42 @@ namespace
         case Role::Peek: return (flags & PRISMA_FLAG_HIDE_PEEK) != 0;
         }
         return false;
+    }
+
+    // ---------------------------------------------------------------- estado por barra
+
+    // Debe correr en el hilo XAML del elemento. Sube por el árbol hasta su isla XAML
+    // (DesktopWindowXamlSource); la ventana raíz de la isla es la barra.
+    void ResolveTaskbar(Tracked& t)
+    {
+        if (t.taskbar) return;
+        winrt::com_ptr<IDesktopWindowXamlSourceNative> source;
+        {
+            std::lock_guard lock(g_mutex);
+            auto it = g_nodes.find(t.handle);
+            for (int depth = 0; it != g_nodes.end() && depth < 256; ++depth)
+            {
+                if (auto s = g_sources.find(it->first); s != g_sources.end()) { source = s->second; break; }
+                if (it->second.parent == 0) break;
+                it = g_nodes.find(it->second.parent);
+            }
+        }
+        if (!source) return;
+        HWND island = nullptr;
+        if (FAILED(source->get_WindowHandle(&island)) || !island) return;
+        t.taskbar = GetAncestor(island, GA_ROOT);
+    }
+
+    // Lo pedido para esa barra; si no hay nada propio, el estado por defecto (SET_FLAGS + SET_BACKDROP).
+    Look LookFor(HWND taskbar)
+    {
+        if (taskbar)
+        {
+            std::lock_guard lock(g_mutex);
+            if (auto it = g_looks.find(taskbar); it != g_looks.end()) return Look::Unpack(it->second);
+        }
+        const uint64_t b = g_backdrop.load();
+        return { static_cast<uint32_t>(b), g_flags.load(), BackdropMode(b), PRISMA_RADIUS_LEGACY };
     }
 
     // ---------------------------------------------------------------- pincel del fondo
@@ -240,12 +318,128 @@ namespace
         return out;
     }
 
-    wuxm::Brush MakeBackdropBrush(uint64_t backdrop, wuxm::Brush const& original)
+    // Efecto de Direct2D descrito para Composition: lo mismo que hace Win2D, sin depender de él.
+    struct D2DEffect : winrt::implements<D2DEffect, wge::IGraphicsEffect, wge::IGraphicsEffectSource,
+        ABI::Windows::Graphics::Effects::IGraphicsEffectD2D1Interop>
     {
-        const uint32_t mode = BackdropMode(backdrop);
-        const auto argb = static_cast<uint32_t>(backdrop);
-        const winrt::Windows::UI::Color tint{ 0xFF, static_cast<uint8_t>(argb >> 16), static_cast<uint8_t>(argb >> 8), static_cast<uint8_t>(argb) };
-        const double alpha = static_cast<double>(argb >> 24) / 255.0;
+        D2DEffect(GUID id, std::vector<wf::IInspectable> props, std::vector<wge::IGraphicsEffectSource> sources)
+            : m_id(id), m_props(std::move(props)), m_sources(std::move(sources)) {}
+
+        winrt::hstring Name() const { return m_name; }
+        void Name(winrt::hstring const& name) { m_name = name; }
+
+        HRESULT STDMETHODCALLTYPE GetEffectId(GUID* id) noexcept override
+        {
+            *id = m_id;
+            return S_OK;
+        }
+
+        HRESULT STDMETHODCALLTYPE GetNamedPropertyMapping(LPCWSTR, UINT*,
+            ABI::Windows::Graphics::Effects::GRAPHICS_EFFECT_PROPERTY_MAPPING*) noexcept override
+        {
+            return E_INVALIDARG; // no hay propiedades animables
+        }
+
+        HRESULT STDMETHODCALLTYPE GetPropertyCount(UINT* count) noexcept override
+        {
+            *count = static_cast<UINT>(m_props.size());
+            return S_OK;
+        }
+
+        HRESULT STDMETHODCALLTYPE GetProperty(UINT index, ABI::Windows::Foundation::IPropertyValue** value) noexcept override
+        {
+            *value = nullptr;
+            if (index >= m_props.size()) return E_BOUNDS;
+            return winrt::get_unknown(m_props[index])->QueryInterface(value);
+        }
+
+        HRESULT STDMETHODCALLTYPE GetSource(UINT index, ABI::Windows::Graphics::Effects::IGraphicsEffectSource** source) noexcept override
+        {
+            *source = nullptr;
+            if (index >= m_sources.size()) return E_BOUNDS;
+            return winrt::get_unknown(m_sources[index])->QueryInterface(source);
+        }
+
+        HRESULT STDMETHODCALLTYPE GetSourceCount(UINT* count) noexcept override
+        {
+            *count = static_cast<UINT>(m_sources.size());
+            return S_OK;
+        }
+
+    private:
+        GUID m_id;
+        std::vector<wf::IInspectable> m_props;
+        std::vector<wge::IGraphicsEffectSource> m_sources;
+        winrt::hstring m_name;
+    };
+
+    // Pincel XAML que envuelve el de Composition armado en MakeBlurBrush.
+    struct BlurBrush : wuxm::XamlCompositionBrushBaseT<BlurBrush>
+    {
+        explicit BlurBrush(wuc::CompositionBrush brush) : m_brush(std::move(brush)) {}
+
+        void OnConnected()
+        {
+            if (!CompositionBrush()) CompositionBrush(m_brush);
+        }
+
+        void OnDisconnected()
+        {
+            CompositionBrush(nullptr);
+        }
+
+    private:
+        wuc::CompositionBrush m_brush;
+    };
+
+    std::atomic<bool> g_blurFailed{ false };
+
+    winrt::Windows::UI::Color FallbackColor(uint32_t argb)
+    {
+        // Sin efectos de transparencia (o en ahorro de batería) XAML usa este color sólido.
+        const uint8_t a = static_cast<uint8_t>(argb >> 24);
+        return { static_cast<uint8_t>(a > 204 ? 0xFF : 0xCC), static_cast<uint8_t>(argb >> 16),
+                 static_cast<uint8_t>(argb >> 8), static_cast<uint8_t>(argb) };
+    }
+
+    // Desenfoque gaussiano de lo que hay detrás (BackdropBrush) con el radio pedido, y el tinte encima.
+    // Se arma todo acá (y no en OnConnected) para que un error caiga en el try de quien llama.
+    wuxm::Brush MakeBlurBrush(wux::UIElement const& el, uint32_t radius, uint32_t argb)
+    {
+        const auto compositor = wux::Hosting::ElementCompositionPreview::GetElementVisual(el).Compositor();
+
+        wge::IGraphicsEffect effect = winrt::make<D2DEffect>(CLSID_D2D1GaussianBlur,
+            std::vector<wf::IInspectable>{
+                wf::PropertyValue::CreateSingle(static_cast<float>(radius)),
+                wf::PropertyValue::CreateUInt32(D2D1_GAUSSIANBLUR_OPTIMIZATION_BALANCED),
+                wf::PropertyValue::CreateUInt32(D2D1_BORDER_MODE_HARD), // sin bordes oscuros
+            },
+            std::vector<wge::IGraphicsEffectSource>{ wuc::CompositionEffectSourceParameter(L"backdrop") });
+
+        if ((argb >> 24) != 0)
+        {
+            const float rgba[4]{ ((argb >> 16) & 0xFF) / 255.0f, ((argb >> 8) & 0xFF) / 255.0f,
+                                 (argb & 0xFF) / 255.0f, (argb >> 24) / 255.0f };
+            wge::IGraphicsEffectSource tint = winrt::make<D2DEffect>(CLSID_D2D1Flood,
+                std::vector<wf::IInspectable>{ wf::PropertyValue::CreateSingleArray(rgba) },
+                std::vector<wge::IGraphicsEffectSource>{});
+            effect = winrt::make<D2DEffect>(CLSID_D2D1Composite,
+                std::vector<wf::IInspectable>{ wf::PropertyValue::CreateUInt32(D2D1_COMPOSITE_MODE_SOURCE_OVER) },
+                std::vector<wge::IGraphicsEffectSource>{ effect.as<wge::IGraphicsEffectSource>(), tint });
+        }
+
+        auto brush = compositor.CreateEffectFactory(effect).CreateBrush();
+        brush.SetSourceParameter(L"backdrop", compositor.CreateBackdropBrush());
+
+        wuxm::XamlCompositionBrushBase xaml = winrt::make<BlurBrush>(brush);
+        xaml.FallbackColor(FallbackColor(argb));
+        return xaml;
+    }
+
+    wuxm::Brush MakeAcrylicBrush(Look const& look, wuxm::Brush const& original)
+    {
+        const winrt::Windows::UI::Color tint{ 0xFF, static_cast<uint8_t>(look.argb >> 16),
+            static_cast<uint8_t>(look.argb >> 8), static_cast<uint8_t>(look.argb) };
 
         wuxm::AcrylicBrush brush;
         // Misma fuente que el pincel de Windows (es la que desenfoca bien en esta build). Si no es
@@ -253,22 +447,35 @@ namespace
         const auto native = original ? original.try_as<wuxm::AcrylicBrush>() : nullptr;
         brush.BackgroundSource(native ? native.BackgroundSource() : wuxm::AcrylicBackgroundSource::Backdrop);
         brush.TintColor(tint);
-        brush.TintOpacity(alpha);
-        if (mode == PRISMA_BACKDROP_BLUR)
-            brush.TintLuminosityOpacity(winrt::box_value(0.0).as<winrt::Windows::Foundation::IReference<double>>());
-        // Sin efectos de transparencia (o en ahorro de batería) XAML usa este color sólido.
-        brush.FallbackColor({ static_cast<uint8_t>(alpha > 0.8 ? 0xFF : 0xCC), tint.R, tint.G, tint.B });
+        brush.TintOpacity(static_cast<double>(look.argb >> 24) / 255.0);
+        if (look.mode == PRISMA_BACKDROP_BLUR)
+            brush.TintLuminosityOpacity(winrt::box_value(0.0).as<wf::IReference<double>>());
+        brush.FallbackColor(FallbackColor(look.argb));
         return brush;
     }
 
+    wuxm::Brush MakeBackdropBrush(wux::UIElement const& el, Look const& look, wuxm::Brush const& original)
+    {
+        if (look.mode == PRISMA_BACKDROP_BLUR && look.radius != PRISMA_RADIUS_LEGACY && !g_blurFailed.load())
+        {
+            try { return MakeBlurBrush(el, look.radius, look.argb); }
+            catch (const winrt::hresult_error& e)
+            {
+                // Si Composition no acepta el efecto, se queda con el acrílico sin luminosidad (como v2).
+                if (!g_blurFailed.exchange(true)) SendError(L"blur", HResultMessage(e));
+            }
+        }
+        return MakeAcrylicBrush(look, original);
+    }
+
     // Debe correr en el hilo XAML del elemento.
-    void ApplyBackdrop(const std::shared_ptr<Tracked>& t, wux::UIElement const& el, uint64_t backdrop)
+    void ApplyBackdrop(const std::shared_ptr<Tracked>& t, wux::UIElement const& el, Look const& look)
     {
         const auto dp = BrushProperty(el);
         if (!dp) return;
         const auto current = GetBrush(el, dp);
 
-        if (BackdropMode(backdrop) == PRISMA_BACKDROP_NONE)
+        if (look.mode == PRISMA_BACKDROP_NONE)
         {
             if (t->appliedBrush && current == t->appliedBrush) el.SetValue(dp, t->originalBrush);
             t->appliedBrush = nullptr;
@@ -278,10 +485,10 @@ namespace
 
         // Windows cambió el pincel (tema, VisualState): ése pasa a ser el original a restaurar.
         if (!t->appliedBrush || current != t->appliedBrush) t->originalBrush = current;
-        if (!t->appliedBrush || t->appliedKey != backdrop)
+        if (!t->appliedBrush || t->appliedKey != look.BrushKey())
         {
-            t->appliedBrush = MakeBackdropBrush(backdrop, t->originalBrush);
-            t->appliedKey = backdrop;
+            t->appliedBrush = MakeBackdropBrush(el, look, t->originalBrush);
+            t->appliedKey = look.BrushKey();
         }
         if (current != t->appliedBrush) el.SetValue(dp, t->appliedBrush);
     }
@@ -291,13 +498,25 @@ namespace
     {
         auto el = t->element.get();
         if (!el) return;
-        bool hide = IsHidden(t->role, g_flags.load());
+
+        ResolveTaskbar(*t);
+        if (t->taskbar && !t->taskbarLogged && t->role == Role::Fill)
+        {
+            t->taskbarLogged = true;
+            wchar_t cls[64]{};
+            GetClassNameW(t->taskbar, cls, 64);
+            wchar_t buf[128];
+            swprintf_s(buf, L"BackgroundFill de %s 0x%llX", cls, reinterpret_cast<unsigned long long>(t->taskbar));
+            Send(PRISMA_CD_LOG, buf);
+        }
+
+        const Look look = LookFor(t->taskbar);
+        bool hide = IsHidden(t->role, look.flags);
 
         if (t->role == Role::Fill)
         {
-            const uint64_t backdrop = g_backdrop.load();
-            ApplyBackdrop(t, el, backdrop);
-            if (BackdropMode(backdrop) != PRISMA_BACKDROP_NONE) hide = false; // el fondo ES el efecto
+            ApplyBackdrop(t, el, look);
+            if (look.mode != PRISMA_BACKDROP_NONE) hide = false; // el fondo ES el efecto
         }
 
         if (t->role == Role::Peek)
@@ -409,6 +628,18 @@ namespace
         MarkStatusDirty();
     }
 
+    void TrackSource(InstanceHandle handle)
+    {
+        winrt::Windows::Foundation::IInspectable obj;
+        winrt::check_hresult(g_diag->GetIInspectableFromHandle(
+            handle, reinterpret_cast<::IInspectable**>(winrt::put_abi(obj))));
+        if (auto native = obj.try_as<IDesktopWindowXamlSourceNative>())
+        {
+            std::lock_guard lock(g_mutex);
+            g_sources[handle] = native;
+        }
+    }
+
     bool IsPeekCandidate(const std::wstring& type, const std::wstring& name)
     {
         return name == L"ShowDesktopStack" || type.find(L"ShowDesktopButton") != std::wstring::npos;
@@ -508,6 +739,17 @@ namespace
             g_backdrop = (static_cast<uint64_t>(static_cast<uint32_t>(wParam)) << 32) | static_cast<uint32_t>(lParam);
             ApplyAll();
             return 0;
+        case PRISMA_WM_SET_TASKBAR:
+        {
+            const auto taskbar = reinterpret_cast<HWND>(wParam);
+            {
+                std::lock_guard lock(g_mutex);
+                if (!taskbar) g_looks.clear();
+                else g_looks[taskbar] = static_cast<uint64_t>(lParam);
+            }
+            ApplyAll();
+            return 0;
+        }
         case PRISMA_WM_REQUEST_DUMP:
             RequestDump();
             return 0;
@@ -521,6 +763,10 @@ namespace
             // Prisma se cerró (o crasheó): restaurar la barra original.
             g_flags = 0;
             g_backdrop = 0;
+            {
+                std::lock_guard lock(g_mutex);
+                g_looks.clear();
+            }
             ApplyAll();
             DetachHost();
             return 0;
@@ -651,7 +897,8 @@ namespace
                     underFrame = HasAncestorTypeLocked(element.Handle, FrameType);
                 }
 
-                if (type == FrameType) TrackFrame(element.Handle);
+                if (type == XamlSourceType) TrackSource(element.Handle);
+                else if (type == FrameType) TrackFrame(element.Handle);
                 else if (underFrame && name == L"BackgroundFill") Track(element.Handle, Role::Fill);
                 else if (underFrame && name == L"BackgroundStroke") Track(element.Handle, Role::Stroke);
                 else if (IsPeekCandidate(type, name)) Track(element.Handle, Role::Peek);
@@ -660,6 +907,7 @@ namespace
             {
                 std::lock_guard lock(g_mutex);
                 g_nodes.erase(element.Handle);
+                g_sources.erase(element.Handle);
                 std::erase_if(g_tracked, [&](auto& t) { return t->handle == element.Handle; });
                 std::erase_if(g_frames, [&](auto& f) { return f.handle == element.Handle; });
                 MarkStatusDirty();

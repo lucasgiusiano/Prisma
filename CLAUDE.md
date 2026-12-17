@@ -28,7 +28,7 @@ dotnet test tests/Prisma.Core.Tests      # tests (solo cubren Prisma.Core)
 .\build.ps1 -Install                     # publica y reemplaza la instalada: cierra el Prisma abierto, pedir permiso antes
 ```
 
-Solo hace falta recompilar la DLL nativa si cambia `native/ExplorerTap/`. Si falta `build/native/PrismaExplorerTap.dll`, la app compila igual, pero sin transparencia en Windows 11.
+Solo hace falta recompilar la DLL nativa si cambia `native/ExplorerTap/`. Fuera de Developer PowerShell: `Enter-VsDevShell` con las Build Tools 2022 (`C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools`), que traen cmake. Si falta `build/native/PrismaExplorerTap.dll`, la app compila igual, pero sin transparencia en Windows 11.
 
 ## Probar la app sin romper la instalación del usuario
 

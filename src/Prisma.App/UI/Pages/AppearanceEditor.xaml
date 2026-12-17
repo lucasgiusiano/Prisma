@@ -8,8 +8,16 @@
             <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding Enabled}" />
         </c:SettingRow>
         <c:SettingRow Title="Efecto" Description="Transparente deja ver el fondo; desenfoque y acrílico lo difuminan con el color como tinte. Opaco usa el color sin transparencia.">
-            <ComboBox Width="190" ItemsSource="{x:Static ui:Labels.Accents}" DisplayMemberPath="Label"
-                      SelectedValuePath="Value" SelectedValue="{Binding Accent}" />
+            <ComboBox x:Name="AccentBox" Width="190" ItemsSource="{x:Static ui:Labels.Accents}" DisplayMemberPath="Label"
+                      SelectedValuePath="Value" SelectedValue="{Binding Accent}" SelectionChanged="OnAccentChanged" />
+        </c:SettingRow>
+        <c:SettingRow x:Name="BlurRow" Title="Intensidad del desenfoque"
+                      Description="Radio en píxeles: con menos se ve más lo que hay detrás. El acrílico de Windows usa 30.">
+            <StackPanel Orientation="Horizontal">
+                <Slider Width="160" Minimum="0" Maximum="50" IsSnapToTickEnabled="True" TickFrequency="1" IsMoveToPointEnabled="True"
+                        Value="{Binding BlurRadius}" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding BlurRadius}" Width="30" TextAlignment="Right" VerticalAlignment="Center" />
+            </StackPanel>
         </c:SettingRow>
         <c:SettingRow Title="Color" Description="Tinte #RRGGBBAA. Con alfa 0 no hay tinte.">
             <c:ColorField Value="{Binding Color}" />
