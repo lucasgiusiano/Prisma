@@ -28,6 +28,8 @@ dotnet test tests/Prisma.Core.Tests      # tests (solo cubren Prisma.Core)
 .\build.ps1 -Install                     # publica y reemplaza la instalada: cierra el Prisma abierto, pedir permiso antes
 ```
 
+Versiones públicas: `/release` (skill en `.claude/skills/release`). La CI publica el release cuando llega un tag `vX.Y.Z`, que tiene que coincidir con `<Version>` de `Directory.Build.props` y tener sus notas en `docs/releases/vX.Y.Z.md`.
+
 Solo hace falta recompilar la DLL nativa si cambia `native/ExplorerTap/`. Fuera de Developer PowerShell: `Enter-VsDevShell` con las Build Tools 2022 (`C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools`), que traen cmake. Si falta `build/native/PrismaExplorerTap.dll`, la app compila igual, pero sin transparencia en Windows 11.
 
 ## Probar la app sin romper la instalación del usuario
@@ -56,4 +58,5 @@ Solo hace falta recompilar la DLL nativa si cambia `native/ExplorerTap/`. Fuera 
 - **Portapapeles:** `ClipboardHelper.SetText` puede fallar. Mirá lo que devuelve antes de avisar «copiado».
 - **`build.ps1`** va en UTF-8 con BOM: sin BOM, PowerShell 5.1 lee mal los acentos.
 - **COM:** lo que se abre en `Audio/` se libera con `CoreAudio.Release`. Los `MixerSnapshot` se cierran con `Dispose`.
+- **Licencia MIT:** no copies ni traduzcas código de TranslucentTB ni de SoundSwitch (GPL-3.0): obligaría a pasar todo Prisma a GPL. Se pueden mirar para entender una técnica y escribirla de nuevo. Una dependencia nueva va a `THIRD-PARTY-NOTICES.md`.
 - **Botones marcables (`ToggleButton`) enlazados:** el clic cambia `IsChecked` y pisa el binding `OneWay`. Después del clic hay que reasignar `ItemsSource`.

@@ -33,6 +33,9 @@
     <Resource Include="..\..\assets\prisma-256.png" Link="Assets\prisma-256.png" />
     <None Include="..\..\assets\prisma.ico" Link="prisma.ico" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\assets\prisma-tray.ico" Link="prisma-tray.ico" CopyToOutputDirectory="PreserveNewest" />
+    <!-- La licencia MIT exige viajar con la app -->
+    <None Include="..\..\LICENSE" Link="LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" />
     <!-- DLL nativa (la genera CMake: native/ExplorerTap → build/native). La CI la copia acá. -->
     <None Include="..\..\build\native\PrismaExplorerTap.dll" Link="PrismaExplorerTap.dll"
           CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\build\native\PrismaExplorerTap.dll')" />

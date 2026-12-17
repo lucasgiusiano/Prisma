@@ -1,78 +1,127 @@
 <p align="center"><img src="assets/prisma-256.png" width="96" /></p>
 <h1 align="center">Prisma</h1>
-<p align="center">TranslucentTB + Twinkle Tray + SoundSwitch + EarTrumpet + Color Picker + Text Extractor en una sola app de bandeja para Windows 11.</p>
+<p align="center">Barra de tareas transparente, brillo de monitores, audio y herramientas de pantalla en una sola app de bandeja para Windows 11.</p>
+<p align="center">
+  <a href="https://github.com/lucasgiusiano/Prisma/releases/latest">Descargar</a> ·
+  <a href="#instalación">Instalar</a> ·
+  <a href="#problemas">Problemas</a> ·
+  <a href="LICENSE">Licencia MIT</a>
+</p>
+
+Prisma reúne en un solo proceso cosas para las que normalmente hacen falta varias apps residentes: TranslucentTB, Twinkle Tray, SoundSwitch, EarTrumpet y algunas herramientas de PowerToys. Tiene una configuración única, un solo ícono en la bandeja y atajos que no se pisan entre sí.
 
 ## Qué hace
 
-| Módulo | Reemplaza a | Cómo funciona |
-|---|---|---|
-| **Barra de tareas** | TranslucentTB | Estados por monitor (escritorio, ventana visible, maximizada, Inicio, búsqueda, vista de tareas, ahorro de batería) con `SetWindowCompositionAttribute`. En Windows 11 un TAP nativo (`PrismaExplorerTap.dll`) reemplaza el fondo XAML de cada barra por separado; el desenfoque tiene intensidad ajustable (`blur_radius`). **Usa el mismo `settings.json` que TranslucentTB** (reglas por app incluidas). |
-| **Brillo** | Twinkle Tray | DDC/CI (`dxva2`) para monitores externos y WMI para la pantalla de notebook. Niveles guardados con atajo, programación por horario y un OSD al usar atajos. El panel marca el nivel que coincide con el brillo actual y muestra el horario vigente y el próximo. |
-| **Audio** | SoundSwitch | Atajo para rotar el dispositivo predeterminado de salida y de entrada entre los que marques (Core Audio + `IPolicyConfig`). Opcional: cambiar también Comunicaciones, saltear desconectados, paso "Silencio", atajo de anterior, atajos directos por dispositivo, cambio automático al conectar, alias, sonido de confirmación, selección desde la bandeja y notificación con íconos Fluent o de Windows. Mezclador por app en el panel (como EarTrumpet): volumen, silencio y medidor de pico por app, mover apps a otro dispositivo y elegir hasta 5 apps fijas. |
-| **Selector de color** | PowerToys Color Picker | Congela la pantalla, lupa con zoom (rueda), copia en HEX/RGB/HSL/HSV/CMYK/Float/Decimal/XAML, historial. |
-| **Extraer texto** | PowerToys Text Extractor | Selección rectangular + `Windows.Media.Ocr` (local). Shift al soltar = una sola línea. |
-| **Mantener despierto** | PowerToys Awake | `SetThreadExecutionState`, con duración y atajo. |
-| **Diagnóstico** | — | Reportes automáticos cuando una actualización de Windows rompe algo (ver abajo). |
+| Módulo | Para qué sirve |
+|---|---|
+| **Barra de tareas** | Transparente, con desenfoque, acrílico o color sólido. Cambia sola según lo que haya en pantalla (escritorio, ventana maximizada, menú Inicio, búsqueda, vista de tareas, ahorro de batería), por separado en cada monitor. Tiene reglas por app y puede ocultar la línea superior y el botón «Mostrar escritorio». Importa la configuración de TranslucentTB. |
+| **Brillo** | Controla monitores externos por DDC/CI y la pantalla de la notebook. Podés guardar niveles («Noche», «Trabajo»…) con atajo y programarlos por horario. Al cambiar el brillo con un atajo aparece un aviso en pantalla. |
+| **Audio** | Pasa al siguiente dispositivo de salida o de entrada con un atajo, entre los que marques. Puede cambiar de dispositivo solo cuando se conecta uno, y tiene alias y un paso «Silencio». El panel incluye un mezclador por app: volumen, silencio, medidor y cambio de la salida de cada app. |
+| **Selector de color** | Congela la pantalla y muestra una lupa con zoom. Copia el color en HEX, RGB, HSL, HSV, CMYK, XAML y otros formatos, y guarda un historial. Atajo: `Win+Shift+C`. |
+| **Extraer texto** | Seleccionás un rectángulo y copia el texto que contiene. El OCR es el de Windows y corre en tu equipo. Atajo: `Win+Shift+E`. |
+| **Mantener despierto** | Evita que la PC se suspenda, con duración y atajo. |
+| **Diagnóstico** | Si una actualización de Windows rompe la barra, Prisma lo detecta, se protege y arma un reporte listo para mandar. |
 
-Atajos por defecto: `Win+Shift+C` (color) y `Win+Shift+E` (texto). Clic izquierdo en el ícono abre el panel rápido; doble clic, la configuración; clic derecho, el menú.
+## Instalación
 
-## Compilar
+**Requisitos:** Windows 11 x64. En Windows 10 (2004 o posterior) funciona casi todo, pero la barra tiene menos opciones.
 
-Requisitos: Windows 10/11 x64, **.NET 10 SDK**, **Visual Studio 2022** con "Desarrollo para escritorio con C++" (MSVC + Windows SDK) y CMake.
+1. Descargá `Prisma-<versión>-win-x64.zip` desde la [última versión](https://github.com/lucasgiusiano/Prisma/releases/latest).
+2. Descomprimilo en una carpeta fija, por ejemplo `%LOCALAPPDATA%\Programs\Prisma`. No lo ejecutes desde Descargas: Windows lo va a iniciar desde la carpeta donde lo abras por primera vez.
+3. Abrí `Prisma.exe`.
+   - Si Windows muestra «Windows protegió su PC», tocá **Más información → Ejecutar de todas formas**. Aparece porque la app todavía no está firmada.
+   - Si falta el **.NET 10 Desktop Runtime**, Windows ofrece descargarlo. Instalalo y volvé a abrir Prisma.
+4. La primera vez se abre la configuración. Prisma queda en la bandeja y arranca con Windows; eso se puede desactivar en *General*.
+
+> Cerrá TranslucentTB, Twinkle Tray, SoundSwitch y PowerToys (o al menos Color Picker y Text Extractor) antes de usar Prisma: si no, se pelean por la barra y por los atajos. Para traer tu configuración de TranslucentTB, andá a *Barra de tareas → Importar desde TranslucentTB*.
+
+Si querés verificar la descarga, cada versión trae el SHA-256 del zip:
+
+```powershell
+Get-FileHash .\Prisma-*-win-x64.zip -Algorithm SHA256
+```
+
+### Uso
+
+- **Clic izquierdo** en el ícono: panel rápido con brillo, audio y herramientas.
+- **Doble clic**: configuración.
+- **Clic derecho**: menú con dispositivos de audio, herramientas y *Salir*.
+
+### Actualizar
+
+Elegí *Salir* en el menú del ícono, reemplazá los archivos de la carpeta por los del zip nuevo y volvé a abrir `Prisma.exe`. La configuración no se pierde. Si la versión nueva cambia el componente de la barra, Windows lo empieza a usar después de reiniciar explorer o la sesión.
+
+### Desinstalar
+
+1. En *General*, desactivá **Iniciar con Windows**.
+2. Elegí *Salir* en el menú del ícono. La barra vuelve a la normalidad.
+3. Borrá la carpeta de Prisma y, si no querés conservar la configuración, también `%APPDATA%\Prisma` y `%LOCALAPPDATA%\Prisma`.
+
+### Privacidad
+
+Prisma no se conecta a internet ni envía datos. La configuración, los logs y los reportes quedan en tu equipo. Un reporte solo sale de tu PC si vos lo copiás o abrís un issue con él.
+
+## Problemas
+
+Lo primero que conviene mirar es *Diagnóstico* en la configuración, o el log en `%LOCALAPPDATA%\Prisma\logs\prisma.log`.
+
+Para la barra transparente en Windows 11, Prisma carga un componente propio (`PrismaExplorerTap.dll`) dentro de explorer. Ese componente depende de detalles internos de Windows que pueden cambiar con una actualización. Prisma vigila que siga funcionando y genera un reporte cuando algo falla:
+
+| Reporte | Cuándo aparece |
+|---|---|
+| `taskbar.tap_missing` | Falta `PrismaExplorerTap.dll` junto a `Prisma.exe` |
+| `taskbar.tap_inject_failed` | Windows no dejó cargar el componente (el reporte explica el código de error) |
+| `taskbar.tap_no_response` | El componente se cargó pero no respondió |
+| `taskbar.frame_not_found` | No se encontró la barra: Windows cambió su estructura |
+| `taskbar.background_not_found` / `stroke_not_found` / `peek_not_found` | No se encontró el fondo, la línea o el botón a ocultar |
+| `taskbar.explorer_crash_loop` | explorer se reinició 3 veces en 2 minutos: Prisma entra en **modo seguro** y deja de tocar la barra |
+| `taskbar.accent_failed` | Windows rechazó el efecto de la barra |
+| `taskbar.tap_error.*` | Error dentro del componente |
+| `app.crash` | Error inesperado en Prisma |
+
+Cada reporte incluye la versión de Windows, la última en la que funcionó, el log y la estructura actual de la barra. Se avisa una sola vez por versión de Windows. Desde *Diagnóstico* se puede abrir, copiar o convertir en un [issue](https://github.com/lucasgiusiano/Prisma/issues).
+
+### Limitaciones conocidas
+
+- La intensidad del desenfoque (`blur_radius`) solo se aplica en Windows 11. El acrílico usa siempre el radio de Windows.
+- En Windows 10 la barra funciona, pero no se pueden ocultar la línea ni el botón «Mostrar escritorio».
+- La app usa siempre el tema oscuro.
+
+## Desarrollo
+
+Requisitos: **.NET 10 SDK** y **Visual Studio 2022** (o las Build Tools) con «Desarrollo para escritorio con C++», que trae MSVC, el Windows SDK y CMake.
 
 ```powershell
 # Desde "Developer PowerShell for VS 2022", en la raíz del repo:
 .\build.ps1            # compila la DLL nativa y ejecuta la app
 .\build.ps1 -Publish   # deja todo en .\publish
 .\build.ps1 -Install   # publica y reemplaza la copia de %LOCALAPPDATA%\Programs\Prisma
+dotnet test tests/Prisma.Core.Tests
 ```
 
-La CI (`.github/workflows/build.yml`) hace lo mismo en `windows-latest`, corre los tests y sube el artefacto `Prisma-win-x64`. Con un tag `v*` crea un release con el zip.
-
-> Antes de usarla: cerrá TranslucentTB, Twinkle Tray, SoundSwitch y PowerToys (o desactivá Color Picker / Text Extractor), si no, los atajos y la barra se pisan.
-
-## Estructura
-
-Detalle, decisiones y pendientes: [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
+La CI (`.github/workflows/build.yml`) compila en `windows-latest`, corre los tests y sube el artefacto `Prisma-win-x64`. Con un tag `vX.Y.Z` publica el release con el zip y las notas de `docs/releases/vX.Y.Z.md`. El proceso completo para sacar una versión está en [.claude/skills/release](.claude/skills/release/SKILL.md).
 
 ```
-src/Prisma.Core/        Lógica pura y testeable (config compatible con TranslucentTB, resolución de estados, reportes, colores)
+src/Prisma.Core/        Lógica pura y testeable (configuración, estados de la barra, reportes, colores)
 src/Prisma.App/         App WPF (.NET 10)
   Interop/              P/Invoke, ventana host oculta, ícono de bandeja, atajos globales
-  Taskbar/              TaskbarService (estados + acento), TapClient (inyección + salud), WindowTracker
-  Brightness/           DDC/CI + WMI, nombres de monitores (QueryDisplayConfig)
-  Audio/                Core Audio (MMDevice, IPolicyConfig), rotación de dispositivos, íconos
-  Capture/              Captura congelada + overlay por monitor (lupa / selección)
-  Tools/                Color picker, OCR, mantener despierto
-  UI/                   Ventana de configuración, panel rápido, OSD, tema
+  Taskbar/              Estados de la barra, inyección del TAP y su salud, seguimiento de ventanas
+  Brightness/           DDC/CI + WMI, nombres de monitores
+  Audio/                Core Audio, rotación de dispositivos, mezclador
+  Capture/              Captura congelada y overlay por monitor (lupa / selección)
+  Tools/                Color, OCR, mantener despierto
+  UI/                   Configuración, panel rápido, avisos en pantalla, tema
 native/ExplorerTap/     TAP de XAML Diagnostics en C++/WinRT que vive dentro de explorer.exe
 tests/Prisma.Core.Tests xUnit
+docs/                   Arquitectura y notas de cada versión
 ```
 
-Configuración: `%APPDATA%\Prisma\settings.json` y `%APPDATA%\Prisma\taskbar.json` (este último se recarga solo al guardarlo).
-Logs y reportes: `%LOCALAPPDATA%\Prisma\logs` y `%LOCALAPPDATA%\Prisma\reports`.
+La arquitectura, las decisiones y los pendientes están en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
 
-## Reportes cuando Windows rompe la barra
+Configuración: `%APPDATA%\Prisma\settings.json` y `%APPDATA%\Prisma\taskbar.json`. Este último usa el formato de TranslucentTB y se recarga solo al guardarlo. Logs y reportes: `%LOCALAPPDATA%\Prisma\logs` y `%LOCALAPPDATA%\Prisma\reports`.
 
-La parte frágil es el TAP: depende de nombres internos del XAML de la barra (`Taskbar.TaskbarFrame`, `BackgroundFill`, `BackgroundStroke`, `ShowDesktopStack`). Prisma vigila la salud y genera un reporte Markdown en estos casos:
+## Licencia
 
-| Tipo | Cuándo |
-|---|---|
-| `taskbar.tap_missing` | No está `PrismaExplorerTap.dll` junto al exe |
-| `taskbar.tap_inject_failed` | `InitializeXamlDiagnosticsEx` falla (incluye el HRESULT y qué significa) |
-| `taskbar.tap_no_response` | La DLL cargó pero no respondió |
-| `taskbar.frame_not_found` | No aparece ningún `Taskbar.TaskbarFrame` (cambió la estructura) |
-| `taskbar.background_not_found` / `stroke_not_found` / `peek_not_found` | No se encuentra el elemento a ocultar |
-| `taskbar.explorer_crash_loop` | explorer se reinicia 3+ veces en 2 min después de inyectar → **modo seguro** (deja de inyectar) |
-| `taskbar.accent_failed` | `SetWindowCompositionAttribute` devuelve error |
-| `taskbar.tap_error.*` | Excepción dentro del TAP |
-| `app.crash` | Excepción no controlada en la app |
+[MIT](LICENSE). Componentes de terceros y créditos: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
-Cada reporte trae build de Windows (+ el último build donde funcionó), versión de explorer, estado del TAP, las últimas líneas del log, **el volcado del árbol XAML de la barra** (para ver el nombre nuevo del elemento) y una sección "Dónde mirar" con el archivo y la función a tocar. Se notifica **una vez por build de Windows**. Desde *Diagnóstico* se pueden abrir, copiar o convertir en un issue de GitHub (la URL sale de `RepositoryUrl` en `Directory.Build.props` y se puede cambiar en la app).
-
-## Limitaciones conocidas
-
-- `blur_radius` solo se aplica en Windows 11 con el TAP v3 o posterior. El acrílico usa siempre el radio fijo de Windows.
-- Una DLL del TAP nueva recién se usa después de reiniciar explorer. Con una DLL anterior a la v3, todas las barras usan el estado de la principal.
-- En Windows 10 la barra funciona sin TAP, pero `show_peek` / `show_line` no tienen efecto.
-- La app usa siempre el tema oscuro.
+Prisma no está afiliado a TranslucentTB, Twinkle Tray, SoundSwitch, EarTrumpet ni Microsoft.

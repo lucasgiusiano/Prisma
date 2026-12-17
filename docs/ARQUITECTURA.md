@@ -40,6 +40,8 @@ Prisma.exe (WPF, un proceso, casi todo en el hilo de la UI)
 | `src/Prisma.App` | Servicios, interop y UI |
 | `native/ExplorerTap` | DLL que se inyecta en explorer para modificar el XAML de la barra |
 | `tests/Prisma.Core.Tests` | xUnit, todo en `CoreTests.cs` |
+| `docs/releases` | Notas de cada versión (`vX.Y.Z.md`): son el texto del release de GitHub |
+| `.claude/skills/release` | Proceso para sacar una versión (`/release`), incluida la futura publicación en la Store |
 
 | Datos en disco | Contenido |
 |---|---|
@@ -49,7 +51,7 @@ Prisma.exe (WPF, un proceso, casi todo en el hilo de la UI)
 
 ## Mapa: quiero cambiar…
 
-Rutas relativas a `src/Prisma.App`, salvo las que empiezan con `Core/` (`src/Prisma.Core`) o `native/`.
+Rutas relativas a `src/Prisma.App`, salvo las que empiezan con `Core/` (`src/Prisma.Core`) o `native/`, y las marcadas como de la raíz.
 
 | Quiero cambiar… | Archivo |
 |---|---|
@@ -59,7 +61,9 @@ Rutas relativas a `src/Prisma.App`, salvo las que empiezan con `Core/` (`src/Pri
 | Una opción de configuración | `Core/Settings/AppSettings.cs` (audio: `AudioSettings.cs`) y su página en `UI/Pages/` |
 | Cómo se guarda o se detectan cambios | `Services/SettingsService.cs`, `Core/Settings/JsonStore.cs` |
 | Inicio con Windows | `Services/AutoStart.cs` |
-| Publicar e instalar | `build.ps1` |
+| Publicar e instalar en esta PC | `build.ps1` (raíz del repo) |
+| Sacar una versión pública | `/release` → `.claude/skills/release/SKILL.md`; la CI en `.github/workflows/build.yml` (raíz) |
+| Licencia y créditos | `LICENSE`, `THIRD-PARTY-NOTICES.md` (raíz; se copian junto al exe) |
 | Parseo de atajos y conflictos | `Interop/HotkeyManager.cs`, `Interop/KnownShortcuts.cs`, `UI/Controls/HotkeyBox.cs` |
 | P/Invoke de Win32 | `Interop/Native.cs` |
 | **Panel rápido (clic izquierdo)** | |
@@ -134,6 +138,8 @@ Los avisos entre partes son eventos de C# comunes. Quien muestra estado en panta
 
 **Instalar.** `build.ps1 -Install` publica, le pide a Prisma que se cierre (`Prisma.exe --exit` → `WM_EXIT` a la ventana oculta; si no responde en 5 s, lo termina), reemplaza la carpeta instalada y lo abre. Si la copia falla, vuelve la versión anterior.
 
+**Release.** Se sube `<Version>` en `Directory.Build.props`, se escribe `docs/releases/vX.Y.Z.md` y se empuja el tag `vX.Y.Z`. La CI verifica que el tag, la versión y las notas coincidan antes de compilar, y publica el release con `Prisma-X.Y.Z-win-x64.zip`, su `.sha256` y las notas como texto. Los pasos, incluida la Store, están en la skill `release`.
+
 **Barra de tareas.** Hooks de eventos de ventanas → espera de 40 ms → `Evaluate` arma la lista de ventanas por monitor → `TaskbarStateResolver` elige la apariencia de cada barra → se aplica el acento a esa ventana y se le manda al TAP su estado (`WM_SET_TASKBAR`, con el HWND de la barra). Además, el de la principal va como estado por defecto (`SET_FLAGS` + `SET_BACKDROP`): es el único que entiende un TAP v1/v2. Cada 1,5 s se reaplica, porque explorer a veces lo resetea.
 
 **TAP.** `TapClient` copia la DLL a `%LOCALAPPDATA%\Prisma\tap` y la carga en explorer con `InitializeXamlDiagnosticsEx`. La DLL responde HELLO por `WM_COPYDATA` y después informa cuántos elementos encontró. Cada elemento se asocia a su barra subiendo por el árbol hasta el `DesktopWindowXamlSource` de su isla XAML, cuya ventana raíz es `Shell_TrayWnd` o `Shell_SecondaryTrayWnd`; si no lo encuentra, usa el estado por defecto y el status lo muestra (`bound` < `fill`). Si falta alguno, se genera un reporte con el árbol XAML. Si Prisma se cierra, la DLL lo detecta y restaura la barra.
@@ -165,6 +171,10 @@ Los avisos entre partes son eventos de C# comunes. Quien muestra estado en panta
 | El panel resalta el nivel según el brillo real | Marcar «Tarde» con otro brillo en pantalla sería engañoso |
 | Un monitor que reaparece solo recibe el horario si se lo perdió | Reaplicarlo siempre pisaría un ajuste manual en cada reconexión breve |
 | Solo tema oscuro | Un único juego de estilos |
+| Licencia MIT | El 2026-12-17 se comparó el código con TranslucentTB y SoundSwitch (GPL-3.0), EarTrumpet, Twinkle Tray y PowerToys (MIT): solo coinciden técnicas, APIs de Windows y código repetitivo, sin código copiado. Sin obra derivada de GPL, se eligió la licencia más simple y compatible con la Store. **Antes de copiar o traducir código de un proyecto GPL, consultar: obligaría a cambiar la licencia de todo Prisma** |
+| Distribución en zip *framework-dependent*, sin instalador | Primera versión: lo mínimo que funciona. Si falta el runtime de .NET, Windows ofrece instalarlo. El instalador real va a ser el MSIX de la Store |
+| El tag manda y la CI verifica versión y notas | Un tag que no coincide con `<Version>` publicaría un exe con otro número; se corta antes de compilar |
+| La skill `release` solo se lanza a mano | Publicar es visible para todos y no se deshace |
 
 ## Pendientes
 
@@ -196,4 +206,21 @@ Relevamiento del 2026-12-16, hecho leyendo el código y el log. Sale de leer el 
 | A7 | Horarios según el amanecer y el atardecer |
 | A8 | Editar las reglas por app de la barra desde la UI (hoy, solo en el JSON) |
 | A9 | Flechas del teclado para mover la lupa de a un píxel |
-| A10 | Subir `Version` en cada entrega: sigue en 0.1.0 y no se distingue qué está instalado |
+
+### Para la Store
+
+Lo que falta para publicar el MSIX. Cuando estén todos, se habilita la sección «Microsoft Store» de la skill `release`.
+
+| # | Qué | Por qué |
+|---|---|---|
+| S1 | Empaquetar en MSIX x64 con `runFullTrust` (proyecto de empaquetado o MSIX de proyecto único), con la versión del paquete `X.Y.Z.0` derivada de `<Version>` | Es el formato que firma Microsoft y evita SmartScreen |
+| S2 | Inicio con Windows con `windows.startupTask` cuando la app corre empaquetada | La clave `Run` no sirve: la ruta en `WindowsApps` cambia con cada actualización (`AutoStart.Apply`) |
+| S3 | Que explorer encuentre la DLL del TAP | `TapClient` la copia a `%LOCALAPPDATA%\Prisma\tap`, pero en MSIX esa escritura puede quedar virtualizada y explorer no la ve. Cargarla desde la carpeta del paquete o declarar `unvirtualizedResources` |
+| S4 | Migrar la configuración de la versión zip y que no convivan las dos | `%APPDATA%` también puede quedar redirigido, y las dos comparten el mutex |
+| S5 | Ficha: política de privacidad (URL), capturas, clasificación IARC, notas para el revisor sobre la inyección en explorer | Requisitos de Partner Center |
+
+### Distribución
+
+| # | Problema |
+|---|---|
+| D1 | El zip no está firmado: Windows muestra SmartScreen la primera vez. Se resuelve con la Store (S1) o con un certificado (por ejemplo, Azure Trusted Signing) |

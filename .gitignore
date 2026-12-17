@@ -9,3 +9,4 @@ publish/
 *.suo
 TestResults/
 *.zip
+.claude/settings.local.json

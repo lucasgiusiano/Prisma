@@ -16,6 +16,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Con un tag, cortar antes de compilar si el tag, la versión y las notas no coinciden.
+      - name: Verificar versión del release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $tag = '${{ github.ref_name }}'
+          $version = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          if ("v$version" -ne $tag) { throw "El tag $tag no coincide con <Version>$version</Version> de Directory.Build.props" }
+          if (-not (Test-Path "docs/releases/$tag.md")) { throw "Faltan las notas: docs/releases/$tag.md" }
+          "VERSION=$version" >> $env:GITHUB_ENV
+
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
@@ -40,7 +51,9 @@ jobs:
         shell: pwsh
         run: |
           dotnet publish src/Prisma.App -c Release -r win-x64 --self-contained false -o publish
-          if (-not (Test-Path publish/PrismaExplorerTap.dll)) { throw "Falta PrismaExplorerTap.dll en publish/" }
+          foreach ($f in 'Prisma.exe', 'PrismaExplorerTap.dll', 'LICENSE.txt', 'THIRD-PARTY-NOTICES.md') {
+            if (-not (Test-Path "publish/$f")) { throw "Falta $f en publish/" }
+          }
 
       - uses: actions/upload-artifact@v4
         with:
@@ -50,9 +63,19 @@ jobs:
       - name: Zip para release
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
-        run: Compress-Archive -Path publish/* -DestinationPath Prisma-win-x64.zip
+        run: |
+          $zip = "Prisma-$env:VERSION-win-x64.zip"
+          Compress-Archive -Path publish/* -DestinationPath $zip
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          "$hash  $zip" | Out-File -Encoding ascii "$zip.sha256"
+          "ZIP=$zip" >> $env:GITHUB_ENV
 
       - uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/tags/v')
         with:
-          files: Prisma-win-x64.zip
+          name: Prisma ${{ env.VERSION }}
+          body_path: docs/releases/${{ github.ref_name }}.md
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          files: |
+            ${{ env.ZIP }}
+            ${{ env.ZIP }}.sha256
