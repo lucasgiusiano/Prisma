@@ -45,7 +45,7 @@ public partial class LevelEditor : UserControl
         if (hasPer)
         {
             foreach (var (id, value) in source!.PerMonitor.Where(kv => supported.All(m => m.Id != kv.Key)))
-                _rows.Add(new MonitorLevel { Id = id, Name = "Monitor no conectado", Caption = "Se aplica cuando se conecte", Include = true, Value = value });
+                _rows.Add(new MonitorLevel { Id = id, Name = L.T("Monitor no conectado"), Caption = L.T("Se aplica cuando se conecte"), Include = true, Value = value });
         }
 
         MonitorRows.ItemsSource = _rows;
@@ -95,7 +95,7 @@ public partial class LevelEditor : UserControl
     private void Try_Click(object sender, RoutedEventArgs e)
     {
         var v = Current();
-        if (!v.HasValues()) { S.Osd.ShowMessage("", "No hay ningún monitor marcado"); return; }
+        if (!v.HasValues()) { S.Osd.ShowMessage("", L.T("No hay ningún monitor marcado")); return; }
         S.Brightness.ApplyValues(v);
     }
 

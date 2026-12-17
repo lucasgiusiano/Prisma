@@ -18,8 +18,8 @@ public partial class AppearanceEditor : UserControl
             var count = w.Rules.ProcessName.Count + w.Rules.WindowClass.Count + w.Rules.WindowTitle.Count;
             RulesText.Visibility = Visibility.Visible;
             RulesText.Text = count == 0
-                ? "Sin reglas por aplicación. Se agregan en taskbar.json (rules → process_name / window_class / window_title), igual que en TranslucentTB."
-                : $"{count} regla(s) por aplicación definidas en taskbar.json.";
+                ? L.T("Sin reglas por aplicación. Se agregan en taskbar.json (rules → process_name / window_class / window_title), igual que en TranslucentTB.")
+                : L.F("{0} regla(s) por aplicación definidas en taskbar.json.", count);
         }
     }
 

@@ -115,7 +115,7 @@ public sealed class HotkeyManager : IDisposable
         {
             owners.Add(name);
             Log.Warn($"El atajo {hk} está repetido: {string.Join(", ", owners)}");
-            Conflicts.Add($"{hk} (repetido: {owners[0]} y {name})");
+            Conflicts.Add(L.F("{0} (repetido: {1} y {2})", hk, owners[0], name));
             return false;
         }
         _owners[hk] = new List<string> { name };
@@ -158,28 +158,28 @@ public sealed class HotkeyManager : IDisposable
     {
         if (string.IsNullOrWhiteSpace(text)) return HotkeyIssue.None;
         if (!Hotkey.TryParse(text, out var hk))
-            return new(HotkeyIssueLevel.Error, "Combinación no válida", $"«{text}» no es un atajo válido. Volvé a grabarlo.");
+            return new(HotkeyIssueLevel.Error, L.T("Combinación no válida"), L.F("«{0}» no es un atajo válido. Volvé a grabarlo.", text));
 
         var known = KnownShortcuts.Find(hk);
 
         if (_owners.TryGetValue(hk, out var owners) && owners.Count > 1)
-            return new(HotkeyIssueLevel.Error, "Repetido en Prisma",
-                $"{hk} está asignado a {string.Join(" y ", owners.Select(o => $"«{o}»"))}. Solo funciona para «{owners[0]}».");
+            return new(HotkeyIssueLevel.Error, L.T("Repetido en Prisma"),
+                L.F("{0} está asignado a {1}. Solo funciona para «{2}».", hk, string.Join(" " + L.T("y") + " ", owners.Select(o => $"«{o}»")), owners[0]));
 
         var registeredByUs = _owners.ContainsKey(hk) && !_taken.Contains(hk);
         if (!registeredByUs && (_taken.Contains(hk) || !Probe(hk)))
             return known is { IsWindows: true }
-                ? new(HotkeyIssueLevel.Error, $"Lo usa Windows: {known.Action}",
-                      $"Windows ya tiene {hk} para «{known.Action}», así que Prisma no lo puede usar. Elegí otra combinación.")
-                : new(HotkeyIssueLevel.Error, "Lo usa otra app",
-                      $"Otro programa ya registró {hk} (¿PowerToys, Twinkle Tray, un launcher?). Cerralo o elegí otra combinación.");
+                ? new(HotkeyIssueLevel.Error, L.F("Lo usa Windows: {0}", known.Action),
+                      L.F("Windows ya tiene {0} para «{1}», así que Prisma no lo puede usar. Elegí otra combinación.", hk, known.Action))
+                : new(HotkeyIssueLevel.Error, L.T("Lo usa otra app"),
+                      L.F("Otro programa ya registró {0} (¿PowerToys, Twinkle Tray, un launcher?). Cerralo o elegí otra combinación.", hk));
 
         if (known is null) return HotkeyIssue.None;
         return known.IsWindows
-            ? new(HotkeyIssueLevel.Warning, $"Atajo de Windows: {known.Action}",
-                  $"Windows usa {hk} para «{known.Action}». Con Prisma usándolo, puede que deje de andar en Windows o que no llegue a Prisma.")
-            : new(HotkeyIssueLevel.Warning, $"Pisa «{known.Action}» en apps",
-                  $"Muchas apps usan {hk} para «{known.Action}». Mientras Prisma lo tenga, esas apps no lo van a recibir.");
+            ? new(HotkeyIssueLevel.Warning, L.F("Atajo de Windows: {0}", known.Action),
+                  L.F("Windows usa {0} para «{1}». Con Prisma usándolo, puede que deje de andar en Windows o que no llegue a Prisma.", hk, known.Action))
+            : new(HotkeyIssueLevel.Warning, L.F("Pisa «{0}» en apps", known.Action),
+                  L.F("Muchas apps usan {0} para «{1}». Mientras Prisma lo tenga, esas apps no lo van a recibir.", hk, known.Action));
     }
 
     public void Dispose() => Clear();

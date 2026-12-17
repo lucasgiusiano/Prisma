@@ -207,7 +207,7 @@ public sealed class MixerService
         if (isSystemSounds)
         {
             key = AudioAppKey.SystemSounds;
-            name = "Sonidos del sistema";
+            name = L.T("Sonidos del sistema");
             icon = @"%windir%\system32\AudioSrv.Dll,-203";
             isSystem = true;
         }

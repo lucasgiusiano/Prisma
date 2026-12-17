@@ -57,7 +57,7 @@ public sealed class AwakeService : IDisposable
     }
 
     public string Describe() =>
-        !IsActive ? "Apagado" : Until is { } u ? $"Hasta las {u:HH:mm}" : "Indefinido";
+        !IsActive ? L.T("Apagado") : Until is { } u ? L.F("Hasta las {0:HH:mm}", u) : L.T("Indefinido");
 
     public void Dispose()
     {

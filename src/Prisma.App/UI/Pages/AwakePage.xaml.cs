@@ -14,8 +14,8 @@ public partial class AwakePage : UserControl
         InitializeComponent();
         DurationCombo.ItemsSource = new[]
         {
-            new Duration("Indefinido", 0), new Duration("30 minutos", 30), new Duration("1 hora", 60),
-            new Duration("2 horas", 120), new Duration("4 horas", 240), new Duration("8 horas", 480),
+            new Duration(L.T("Indefinido"), 0), new Duration(L.T("30 minutos"), 30), new Duration(L.T("1 hora"), 60),
+            new Duration(L.T("2 horas"), 120), new Duration(L.T("4 horas"), 240), new Duration(L.T("8 horas"), 480),
         };
         DataContext = S.Settings.App.Awake;
         Loaded += (_, _) => { S.Awake.Changed += Refresh; Refresh(); };

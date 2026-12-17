@@ -21,6 +21,8 @@ public sealed class GeneralSettings
     public FlyoutLayout FlyoutLayout { get; set; } = FlyoutLayout.Combined;
     /// <summary>Última pestaña abierta del panel (brightness, audio, tools).</summary>
     public string FlyoutTab { get; set; } = "brightness";
+    /// <summary>Idioma de la interfaz (es, en, pt-BR…). Vacío: el de Windows. Se aplica al reiniciar.</summary>
+    public string Language { get; set; } = "";
 }
 
 public enum FlyoutLayout

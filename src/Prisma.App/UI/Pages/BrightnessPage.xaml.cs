@@ -65,7 +65,7 @@ public partial class BrightnessPage : UserControl
             var used = B.Schedule.Where(e => e.Target == ScheduleTarget.Preset && e.Preset.Equals(p.Name, StringComparison.OrdinalIgnoreCase))
                 .Select(e => e.Time).OrderBy(t => t).ToList();
             return new PresetRow(p, p.Name, S.Brightness.Describe(p), p.Hotkey,
-                used.Count == 0 ? "" : "Lo usa el horario de las " + string.Join(", ", used));
+                used.Count == 0 ? "" : L.F("Lo usa el horario de las {0}", string.Join(", ", used)));
         }).ToList();
         NoPresets.Visibility = B.Presets.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
@@ -81,15 +81,15 @@ public partial class BrightnessPage : UserControl
     }
 
     private static string Title(BrightnessScheduleEntry e) => e.Target == ScheduleTarget.Preset
-        ? (S.Brightness.FindPreset(e.Preset) is null ? $"Nivel «{e.Preset}» (no existe)" : $"Nivel «{e.Preset}»")
+        ? (S.Brightness.FindPreset(e.Preset) is null ? L.F("Nivel «{0}» (no existe)", e.Preset) : L.F("Nivel «{0}»", e.Preset))
         : S.Brightness.Describe(e);
 
     private static string Subtitle(BrightnessScheduleEntry e)
     {
         var parts = new List<string> { BrightnessSchedule.DescribeDays(e.Days) };
         if (e.Target == ScheduleTarget.Preset && S.Brightness.FindPreset(e.Preset) is { } p) parts.Add(S.Brightness.Describe(p));
-        if (e.Target == ScheduleTarget.Custom) parts.Add("brillo propio");
-        if (!e.Enabled) parts.Add("desactivado");
+        if (e.Target == ScheduleTarget.Custom) parts.Add(L.T("brillo propio"));
+        if (!e.Enabled) parts.Add(L.T("desactivado"));
         return string.Join(" · ", parts);
     }
 
@@ -104,12 +104,12 @@ public partial class BrightnessPage : UserControl
         var next = BrightnessSchedule.NextAfter(B.Schedule, now);
         if (active is null && next is null)
         {
-            ScheduleStatus.Text = "Ningún horario activo.";
+            ScheduleStatus.Text = L.T("Ningún horario activo.");
             return;
         }
         var parts = new List<string>();
-        if (active is not null) parts.Add($"Vigente: {Short(active.Entry)} (desde las {active.Entry.Time}{BrightnessSchedule.DayHint(active.At, now)})");
-        if (next is not null) parts.Add($"Próximo: {Short(next.Entry)} a las {next.Entry.Time}{BrightnessSchedule.DayHint(next.At, now)}");
+        if (active is not null) parts.Add(L.F("Vigente: {0} (desde las {1}{2})", Short(active.Entry), active.Entry.Time, BrightnessSchedule.DayHint(active.At, now)));
+        if (next is not null) parts.Add(L.F("Próximo: {0} a las {1}{2}", Short(next.Entry), next.Entry.Time, BrightnessSchedule.DayHint(next.At, now)));
         ScheduleStatus.Text = string.Join("   ·   ", parts);
     }
 
@@ -145,7 +145,7 @@ public partial class BrightnessPage : UserControl
     {
         if (Item<PresetRow>(sender) is not { } row) return;
         S.Brightness.SaveCurrentInto(row.Preset);
-        S.Osd.ShowMessage("", $"«{row.Name}» guardado con el brillo actual");
+        S.Osd.ShowMessage("", L.F("«{0}» guardado con el brillo actual", row.Name));
         RefreshLists();
     }
 
@@ -155,9 +155,9 @@ public partial class BrightnessPage : UserControl
         var p = row.Preset;
         var users = B.Schedule.Where(x => x.Target == ScheduleTarget.Preset && x.Preset.Equals(p.Name, StringComparison.OrdinalIgnoreCase)).ToList();
         var question = users.Count == 0
-            ? $"¿Borrar el nivel «{p.Name}»?"
-            : $"¿Borrar el nivel «{p.Name}»?\n\nLo usa{(users.Count > 1 ? "n" : "")} {users.Count} horario(s). Van a conservar el mismo brillo, guardado en el propio horario.";
-        if (MessageBox.Show(Window.GetWindow(this)!, question, "Borrar nivel", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK)
+            ? L.F("¿Borrar el nivel «{0}»?", p.Name)
+            : L.F("¿Borrar el nivel «{0}»?", p.Name) + "\n\n" + L.F("Lo usan {0} horario(s). Van a conservar el mismo brillo, guardado en el propio horario.", users.Count);
+        if (MessageBox.Show(Window.GetWindow(this)!, question, L.T("Borrar nivel"), MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK)
             return;
 
         foreach (var entry in users)

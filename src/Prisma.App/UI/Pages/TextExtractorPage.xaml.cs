@@ -17,7 +17,7 @@ public partial class TextExtractorPage : UserControl
         DataContext = S.Settings.App.TextExtractor;
 
         _loading = true;
-        var items = new List<LangItem> { new("Automático", null) };
+        var items = new List<LangItem> { new(L.T("Automático"), null) };
         try
         {
             items.AddRange(TextExtractorService.AvailableLanguages.Select(l => new LangItem($"{l.DisplayName} ({l.LanguageTag})", l.LanguageTag)));

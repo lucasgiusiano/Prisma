@@ -104,13 +104,13 @@ public sealed class MixerController : INotifyPropertyChanged
             else
             {
                 var known = _settings.FindApp(slot.Key);
-                row.BindSilent(known?.Name ?? slot.Key, known?.Path, elsewhere.Contains(slot.Key) ? "Suena en otro dispositivo" : "No está sonando");
+                row.BindSilent(known?.Name ?? slot.Key, known?.Path, elsewhere.Contains(slot.Key) ? L.T("Suena en otro dispositivo") : L.T("No está sonando"));
             }
             main.Add(row);
         }
         CollectionSync.Sync(MainApps, main);
         CollectionSync.Sync(OtherApps, others.Select(a => { var r = AppRow("other|" + a.Key, showPeak); r.Bind(a); return r; }).ToList());
-        OthersHeader = $"Otras apps ({OtherApps.Count})";
+        OthersHeader = L.F("Otras apps ({0})", OtherApps.Count);
 
         var devices = new List<MixerDeviceRow>();
         foreach (var ep in snap.OtherOutputs)
@@ -121,7 +121,7 @@ public sealed class MixerController : INotifyPropertyChanged
         }
         CollectionSync.Sync(OtherDevices, devices);
         var appCount = devices.Sum(d => d.Apps.Count);
-        DevicesHeader = $"Otros dispositivos ({devices.Count} · {appCount} {(appCount == 1 ? "app" : "apps")})";
+        DevicesHeader = (appCount == 1 ? L.F("Otros dispositivos ({0} · 1 app)", devices.Count) : L.F("Otros dispositivos ({0} · {1} apps)", devices.Count, appCount));
 
         Raise(nameof(HasOtherApps));
         Raise(nameof(HasOtherDevices));

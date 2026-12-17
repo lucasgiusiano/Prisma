@@ -3,4 +3,8 @@
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>Prisma.Core</RootNamespace>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- Traducciones de la interfaz: la clave es el texto en español (ver Localization/L.cs) -->
+    <EmbeddedResource Include="Localization\*.json" LogicalName="Prisma.Core.Localization.%(Filename)%(Extension)" WithCulture="false" />
+  </ItemGroup>
 </Project>

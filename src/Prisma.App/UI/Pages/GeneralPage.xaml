@@ -1,48 +1,60 @@
 <UserControl x:Class="Prisma.App.UI.Pages.GeneralPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:Prisma.App.Localization"
              xmlns:c="clr-namespace:Prisma.App.UI.Controls">
     <StackPanel>
-        <TextBlock Text="General" Style="{StaticResource PageTitle}" />
-        <TextBlock Style="{StaticResource PageSubtitle}" Text="Inicio, avisos y archivos de configuración." />
+        <TextBlock Text="{l:T 'General'}" Style="{StaticResource PageTitle}" />
+        <TextBlock Style="{StaticResource PageSubtitle}" Text="{l:T 'Inicio, avisos y archivos de configuración.'}" />
 
-        <c:SettingRow Icon="&#xE7E8;" Title="Iniciar con Windows" Description="Arranca minimizado en la bandeja.">
+        <c:SettingRow Icon="&#xE7E8;" Title="{l:T 'Iniciar con Windows'}" Description="{l:T 'Arranca minimizado en la bandeja.'}">
             <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding General.StartWithWindows}" />
         </c:SettingRow>
-        <c:SettingRow Icon="&#xEA8F;" Title="Notificaciones" Description="Avisos informativos (los de error siempre se muestran).">
+        <c:SettingRow Icon="&#xEA8F;" Title="{l:T 'Notificaciones'}" Description="{l:T 'Avisos informativos (los de error siempre se muestran).'}">
             <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding General.ShowNotifications}" />
         </c:SettingRow>
 
-        <c:SettingRow Icon="&#xE8A9;" Title="Panel rápido" Description="Clic izquierdo en el ícono de Prisma. Todo junto, o separado en pestañas (Brillo · Audio · Herramientas).">
+        <c:SettingRow Icon="&#xE8A9;" Title="{l:T 'Panel rápido'}" Description="{l:T 'Clic izquierdo en el ícono de Prisma. Todo junto, o separado en pestañas (Brillo · Audio · Herramientas).'}">
             <ComboBox x:Name="LayoutCombo" Width="190" DisplayMemberPath="Label" SelectedValuePath="Value"
                       SelectedValue="{Binding General.FlyoutLayout}" />
         </c:SettingRow>
 
+        <c:SettingRow Icon="&#xE774;" Title="{l:T 'Idioma'}" Description="{l:T 'El de la interfaz. Automático usa el de Windows.'}">
+            <ComboBox x:Name="LanguageCombo" Width="190" DisplayMemberPath="Label" SelectedValuePath="Value"
+                      SelectionChanged="Language_Changed" />
+        </c:SettingRow>
+        <Border x:Name="RestartCard" Style="{StaticResource CardBorder}" Visibility="Collapsed" Margin="0,4,0,4">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="{l:T 'Reiniciar ahora'}" Padding="16,6" Click="Restart_Click" />
+                <TextBlock Text="{l:T 'El idioma nuevo se aplica al reiniciar Prisma.'}" VerticalAlignment="Center" TextWrapping="Wrap" />
+            </DockPanel>
+        </Border>
+
         <Border x:Name="ConflictCard" Style="{StaticResource CardBorder}" Background="#1FF2C46D" BorderBrush="#55F2C46D" Visibility="Collapsed" Margin="0,8,0,4">
             <StackPanel>
-                <TextBlock Text="Atajos que no se pudieron registrar" FontWeight="SemiBold" />
+                <TextBlock Text="{l:T 'Atajos que no se pudieron registrar'}" FontWeight="SemiBold" />
                 <TextBlock x:Name="ConflictText" Style="{StaticResource Caption}" Margin="0,4,0,0" />
                 <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0"
-                           Text="Otra app ya los usa (¿PowerToys o Twinkle Tray siguen abiertos?). Cerrala o elegí otra combinación." />
+                           Text="{l:T 'Otra app ya los usa (¿PowerToys o Twinkle Tray siguen abiertos?). Cerrala o elegí otra combinación.'}" />
             </StackPanel>
         </Border>
 
-        <TextBlock Text="Archivos" Style="{StaticResource Section}" />
-        <c:SettingRow Icon="&#xE8B7;" Title="Carpeta de configuración" Description="settings.json y taskbar.json">
-            <Button Content="Abrir" Padding="16,6" Click="Config_Click" />
+        <TextBlock Text="{l:T 'Archivos'}" Style="{StaticResource Section}" />
+        <c:SettingRow Icon="&#xE8B7;" Title="{l:T 'Carpeta de configuración'}" Description="{l:T 'settings.json y taskbar.json'}">
+            <Button Content="{l:T 'Abrir'}" Padding="16,6" Click="Config_Click" />
         </c:SettingRow>
-        <c:SettingRow Icon="&#xE8B7;" Title="Carpeta de datos" Description="Logs y reportes">
-            <Button Content="Abrir" Padding="16,6" Click="Data_Click" />
+        <c:SettingRow Icon="&#xE8B7;" Title="{l:T 'Carpeta de datos'}" Description="{l:T 'Logs y reportes'}">
+            <Button Content="{l:T 'Abrir'}" Padding="16,6" Click="Data_Click" />
         </c:SettingRow>
 
-        <TextBlock Text="Acerca de" Style="{StaticResource Section}" />
+        <TextBlock Text="{l:T 'Acerca de'}" Style="{StaticResource Section}" />
         <Border Style="{StaticResource CardBorder}">
             <StackPanel>
                 <TextBlock x:Name="AboutText" TextWrapping="Wrap" />
                 <TextBlock Style="{StaticResource Caption}" Margin="0,6,0,0" TextWrapping="Wrap"
-                           Text="Inspirado en TranslucentTB, Twinkle Tray y PowerToys (Color Picker, Text Extractor). Escrito desde cero en C#/WPF + un TAP nativo en C++." />
+                           Text="{l:T 'Inspirado en TranslucentTB, Twinkle Tray y PowerToys (Color Picker, Text Extractor). Escrito desde cero en C#/WPF + un TAP nativo en C++.'}" />
             </StackPanel>
         </Border>
-        <Button Content="Salir de Prisma" HorizontalAlignment="Left" Padding="16,6" Margin="0,12,0,0" Click="Exit_Click" />
+        <Button Content="{l:T 'Salir de Prisma'}" HorizontalAlignment="Left" Padding="16,6" Margin="0,12,0,0" Click="Exit_Click" />
     </StackPanel>
 </UserControl>

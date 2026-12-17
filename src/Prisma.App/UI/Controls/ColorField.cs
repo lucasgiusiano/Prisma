@@ -43,7 +43,7 @@ public sealed class ColorField : StackPanel
         Children.Add(_hex);
 
         _alpha = new Slider { Width = 110, Minimum = 0, Maximum = 255, Margin = new Thickness(12, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center,
-            IsSnapToTickEnabled = true, TickFrequency = 1, ToolTip = "Opacidad del tinte" };
+            IsSnapToTickEnabled = true, TickFrequency = 1, ToolTip = L.T("Opacidad del tinte") };
         _alpha.ValueChanged += (_, _) => CommitAlpha();
         Children.Add(_alpha);
 
@@ -51,7 +51,7 @@ public sealed class ColorField : StackPanel
         Children.Add(_alphaLabel);
 
         var pick = new Button { Content = new TextBlock { Text = "", FontFamily = (FontFamily)Application.Current.FindResource("IconFont") },
-            Style = (Style)Application.Current.FindResource("SubtleButton"), ToolTip = "Tomar color de la pantalla", Margin = new Thickness(4, 0, 0, 0) };
+            Style = (Style)Application.Current.FindResource("SubtleButton"), ToolTip = L.T("Tomar color de la pantalla"), Margin = new Thickness(4, 0, 0, 0) };
         pick.Click += async (_, _) =>
         {
             var rgb = await App.Services.ColorPicker.PickAsync(copy: false);

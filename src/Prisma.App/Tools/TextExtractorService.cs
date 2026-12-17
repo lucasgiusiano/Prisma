@@ -35,7 +35,7 @@ public sealed class TextExtractorService
 
             if (string.IsNullOrWhiteSpace(text))
             {
-                Failed?.Invoke("No se encontró texto en la selección.");
+                Failed?.Invoke(L.T("No se encontró texto en la selección."));
                 return null;
             }
 
@@ -48,7 +48,7 @@ public sealed class TextExtractorService
         catch (Exception ex)
         {
             Log.Error("OCR", ex);
-            Failed?.Invoke("Error de OCR: " + ex.Message);
+            Failed?.Invoke(L.F("Error de OCR: {0}", ex.Message));
             return null;
         }
     }
@@ -64,7 +64,7 @@ public sealed class TextExtractorService
         engine ??= OcrEngine.TryCreateFromUserProfileLanguages();
         engine ??= AvailableLanguages.Count > 0 ? OcrEngine.TryCreateFromLanguage(AvailableLanguages[0]) : null;
         return engine ?? throw new InvalidOperationException(
-            "No hay ningún paquete de OCR instalado. Configuración → Hora e idioma → Idioma → agregar un idioma con \"Reconocimiento óptico de caracteres\".");
+            L.T("No hay ningún paquete de OCR instalado. Configuración → Hora e idioma → Idioma → agregar un idioma con «Reconocimiento óptico de caracteres»."));
     }
 
     private async Task<string> RecognizeAsync(byte[] bgra, int width, int height, bool singleLine)

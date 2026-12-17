@@ -36,6 +36,9 @@ public sealed class AppServices : IDisposable
     public AppServices()
     {
         Settings = new SettingsService();
+        // El idioma va antes que cualquier ventana o menú: los textos se traducen al crearse.
+        L.Load(L.Resolve(Settings.App.General.Language, System.Globalization.CultureInfo.CurrentUICulture.Name));
+        Log.Info($"Idioma de la interfaz: {L.Current}");
         Reports = new ReportService(Settings.App.Diagnostics);
         Host = new HostWindow();
         Tray = new TrayIcon(Host.Handle, Path.Combine(AppContext.BaseDirectory, "prisma-tray.ico"), "Prisma");
@@ -67,13 +70,13 @@ public sealed class AppServices : IDisposable
 
         ColorPicker.ColorPicked += (c, text, copied) =>
         {
-            if (copied != false) Osd.ShowMessage("", copied is null ? text : $"{text} copiado", HexToBrushConverter.FromRgb(c));
+            if (copied != false) Osd.ShowMessage("", copied is null ? text : L.F("{0} copiado", text), HexToBrushConverter.FromRgb(c));
             else Osd.ShowMessage("\uE7BA", ClipboardHelper.FailedMessage);
         };
         TextExtractor.TextExtracted += text =>
         {
             if (Settings.App.TextExtractor.ShowNotification)
-                Osd.ShowMessage("", text.Length > 60 ? $"Texto copiado ({text.Length} caracteres)" : $"Copiado: {text}");
+                Osd.ShowMessage("", text.Length > 60 ? L.F("Texto copiado ({0} caracteres)", text.Length) : L.F("Copiado: {0}", text));
         };
         TextExtractor.Failed += msg => Osd.ShowMessage("", msg);
         Brightness.HotkeyChanged += (v, label) => Osd.ShowLevel("", label, v);
@@ -100,28 +103,28 @@ public sealed class AppServices : IDisposable
     {
         var s = Settings.App;
         Hotkeys.Clear();
-        Hotkeys.Register("Selector de color", s.ColorPicker.Hotkey, () => _ = ColorPicker.PickAsync());
-        Hotkeys.Register("Extraer texto", s.TextExtractor.Hotkey, () => _ = TextExtractor.ExtractAsync());
-        Hotkeys.Register("Subir brillo", s.Brightness.HotkeyUp, () => Brightness.Step(+1));
-        Hotkeys.Register("Bajar brillo", s.Brightness.HotkeyDown, () => Brightness.Step(-1));
-        Hotkeys.Register("Mantener despierto", s.Awake.Hotkey, () =>
+        Hotkeys.Register(L.T("Selector de color"), s.ColorPicker.Hotkey, () => _ = ColorPicker.PickAsync());
+        Hotkeys.Register(L.T("Extraer texto"), s.TextExtractor.Hotkey, () => _ = TextExtractor.ExtractAsync());
+        Hotkeys.Register(L.T("Subir brillo"), s.Brightness.HotkeyUp, () => Brightness.Step(+1));
+        Hotkeys.Register(L.T("Bajar brillo"), s.Brightness.HotkeyDown, () => Brightness.Step(-1));
+        Hotkeys.Register(L.T("Mantener despierto"), s.Awake.Hotkey, () =>
         {
             Awake.Toggle();
-            Osd.ShowMessage("", Awake.IsActive ? "Mantener despierto: " + Awake.Describe() : "Mantener despierto: apagado");
+            Osd.ShowMessage("", Awake.IsActive ? L.T("Mantener despierto") + ": " + Awake.Describe() : L.T("Mantener despierto: apagado"));
         });
         foreach (var preset in s.Brightness.Presets)
         {
             var p = preset;
-            Hotkeys.Register($"Preset {p.Name}", p.Hotkey, () => Brightness.ApplyPreset(p, fromHotkey: true));
+            Hotkeys.Register(L.F("Nivel «{0}»", p.Name), p.Hotkey, () => Brightness.ApplyPreset(p, fromHotkey: true));
         }
 
         var a = s.Audio;
-        Hotkeys.Register("Siguiente salida de audio", a.Playback.NextHotkey, () => Audio.Cycle(AudioFlow.Playback, +1));
-        Hotkeys.Register("Siguiente entrada de audio", a.Recording.NextHotkey, () => Audio.Cycle(AudioFlow.Recording, +1));
+        Hotkeys.Register(L.T("Siguiente salida de audio"), a.Playback.NextHotkey, () => Audio.Cycle(AudioFlow.Playback, +1));
+        Hotkeys.Register(L.T("Siguiente entrada de audio"), a.Recording.NextHotkey, () => Audio.Cycle(AudioFlow.Recording, +1));
         if (a.EnablePrevious)
         {
-            Hotkeys.Register("Salida de audio anterior", a.Playback.PreviousHotkey, () => Audio.Cycle(AudioFlow.Playback, -1));
-            Hotkeys.Register("Entrada de audio anterior", a.Recording.PreviousHotkey, () => Audio.Cycle(AudioFlow.Recording, -1));
+            Hotkeys.Register(L.T("Salida de audio anterior"), a.Playback.PreviousHotkey, () => Audio.Cycle(AudioFlow.Playback, -1));
+            Hotkeys.Register(L.T("Entrada de audio anterior"), a.Recording.PreviousHotkey, () => Audio.Cycle(AudioFlow.Recording, -1));
         }
         if (a.EnableDirectHotkeys)
         {
@@ -139,8 +142,7 @@ public sealed class AppServices : IDisposable
         if (conflicts == _notifiedConflicts) return; // no repetir el aviso en cada guardado
         _notifiedConflicts = conflicts;
         if (Hotkeys.Conflicts.Count > 0)
-            Notify("Atajos en uso", "No se pudieron registrar: " + string.Join(", ", Hotkeys.Conflicts) +
-                   ". ¿Sigue abierto PowerToys u otra app?", TrayIcon.Kind.Warning, () => ShowSettings("general"));
+            Notify(L.T("Atajos en uso"), L.F("No se pudieron registrar: {0}. ¿Sigue abierto PowerToys u otra app?", string.Join(", ", Hotkeys.Conflicts)), TrayIcon.Kind.Warning, () => ShowSettings("general"));
     }
 
     private void OnAppSettingsChanged()
@@ -201,11 +203,11 @@ public sealed class AppServices : IDisposable
         var audioItems = new List<string>();
         try
         {
-            Native.AppendMenu(menu, Native.MF_STRING, (UIntPtr)Open, "Abrir Prisma");
+            Native.AppendMenu(menu, Native.MF_STRING, (UIntPtr)Open, L.T("Abrir Prisma"));
             Native.AppendMenu(menu, Native.MF_SEPARATOR, UIntPtr.Zero, null);
             if (Settings.App.Audio.ShowInTray)
             {
-                foreach (var (flow, label, muteId) in new[] { (AudioFlow.Playback, "Salida de audio", MuteOut), (AudioFlow.Recording, "Entrada de audio", MuteIn) })
+                foreach (var (flow, label, muteId) in new[] { (AudioFlow.Playback, L.T("Salida de audio"), MuteOut), (AudioFlow.Recording, L.T("Entrada de audio"), MuteIn) })
                 {
                     var sub = Native.CreatePopupMenu();
                     var current = Audio.DefaultId(flow);
@@ -223,21 +225,21 @@ public sealed class AppServices : IDisposable
                     {
                         Native.AppendMenu(sub, Native.MF_SEPARATOR, UIntPtr.Zero, null);
                         Native.AppendMenu(sub, Native.MF_STRING | (muted ? Native.MF_CHECKED : 0), (UIntPtr)muteId,
-                            flow == AudioFlow.Playback ? "Silencio" : "Micrófono silenciado");
+                            flow == AudioFlow.Playback ? L.T("Silencio") : L.T("Micrófono silenciado"));
                     }
                     if (audioItems.Count == before && !Settings.App.Audio.For(flow).MuteStep)
-                        Native.AppendMenu(sub, Native.MF_STRING | Native.MF_GRAYED, UIntPtr.Zero, "Sin dispositivos");
+                        Native.AppendMenu(sub, Native.MF_STRING | Native.MF_GRAYED, UIntPtr.Zero, L.T("Sin dispositivos"));
                     Native.AppendMenu(menu, Native.MF_POPUP, (UIntPtr)(ulong)sub, label);
                 }
                 Native.AppendMenu(menu, Native.MF_SEPARATOR, UIntPtr.Zero, null);
             }
-            Native.AppendMenu(menu, Native.MF_STRING, (UIntPtr)Color, "Selector de color\t" + Settings.App.ColorPicker.Hotkey);
-            Native.AppendMenu(menu, Native.MF_STRING, (UIntPtr)Text, "Extraer texto\t" + Settings.App.TextExtractor.Hotkey);
+            Native.AppendMenu(menu, Native.MF_STRING, (UIntPtr)Color, L.T("Selector de color") + "\t" + Settings.App.ColorPicker.Hotkey);
+            Native.AppendMenu(menu, Native.MF_STRING, (UIntPtr)Text, L.T("Extraer texto") + "\t" + Settings.App.TextExtractor.Hotkey);
             Native.AppendMenu(menu, Native.MF_SEPARATOR, UIntPtr.Zero, null);
-            Native.AppendMenu(menu, Native.MF_STRING | (Taskbar.IsRunning ? Native.MF_CHECKED : 0), (UIntPtr)Bar, "Barra de tareas personalizada");
-            Native.AppendMenu(menu, Native.MF_STRING | (Awake.IsActive ? Native.MF_CHECKED : 0), (UIntPtr)Awake_, "Mantener despierto");
+            Native.AppendMenu(menu, Native.MF_STRING | (Taskbar.IsRunning ? Native.MF_CHECKED : 0), (UIntPtr)Bar, L.T("Barra de tareas personalizada"));
+            Native.AppendMenu(menu, Native.MF_STRING | (Awake.IsActive ? Native.MF_CHECKED : 0), (UIntPtr)Awake_, L.T("Mantener despierto"));
             Native.AppendMenu(menu, Native.MF_SEPARATOR, UIntPtr.Zero, null);
-            Native.AppendMenu(menu, Native.MF_STRING, (UIntPtr)Exit, "Salir");
+            Native.AppendMenu(menu, Native.MF_STRING, (UIntPtr)Exit, L.T("Salir"));
 
             Native.SetForegroundWindow(Host.Handle);
             var cmd = Native.TrackPopupMenuEx(menu, Native.TPM_RETURNCMD | Native.TPM_RIGHTBUTTON | Native.TPM_BOTTOMALIGN | Native.TPM_RIGHTALIGN, x, y, Host.Handle, IntPtr.Zero);
@@ -264,16 +266,16 @@ public sealed class AppServices : IDisposable
     private void UpdateTooltip()
     {
         var parts = new List<string> { "Prisma" };
-        if (Taskbar.IsRunning && Taskbar.Tap.ActiveIssue is not null) parts.Add("⚠ barra: revisar reporte");
-        if (Awake.IsActive) parts.Add("despierto " + Awake.Describe().ToLowerInvariant());
+        if (Taskbar.IsRunning && Taskbar.Tap.ActiveIssue is not null) parts.Add(L.T("⚠ barra: revisar reporte"));
+        if (Awake.IsActive) parts.Add(L.T("despierto") + " " + Awake.Describe().ToLowerInvariant());
         var text = string.Join(" · ", parts);
 
         if (Settings.App.Audio.ShowInTooltip)
         {
             string Line(AudioFlow flow, string label) =>
-                Audio.IsMuteStepActive(flow) ? $"{label}: silenciado"
+                Audio.IsMuteStepActive(flow) ? $"{label}: {L.T("silenciado")}"
                 : Audio.Default(flow) is { } d ? $"{label}: {Audio.DisplayName(d)}" : "";
-            var lines = new[] { Line(AudioFlow.Playback, "Salida"), Line(AudioFlow.Recording, "Entrada") }.Where(l => l.Length > 0);
+            var lines = new[] { Line(AudioFlow.Playback, L.T("Salida")), Line(AudioFlow.Recording, L.T("Entrada")) }.Where(l => l.Length > 0);
             foreach (var line in lines)
                 text += "\n" + (line.Length > 60 ? line[..59] + "…" : line);
         }
@@ -309,7 +311,7 @@ public sealed class AppServices : IDisposable
             if (!isNew || !Settings.App.Diagnostics.NotifyOnReport) return;
             var kind = report.Severity == ReportSeverity.Error ? TrayIcon.Kind.Error : TrayIcon.Kind.Warning;
             Notify("Prisma: " + report.Title,
-                "Se generó un reporte para revisar el código. Clic para abrirlo.", kind,
+                L.T("Se generó un reporte para revisar el código. Clic para abrirlo."), kind,
                 () => { if (report.FilePath is { } p) ReportService.Open(p); ShowSettings("diagnostics"); });
         });
     }

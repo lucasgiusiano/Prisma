@@ -40,12 +40,12 @@ public partial class DiagnosticsPage : UserControl
             ("Windows", AppEnvironment.WindowsDisplay),
             ("explorer.exe", AppEnvironment.ExplorerVersion),
             ("Prisma", AppEnvironment.AppVersion),
-            ("Barra", S.Taskbar.IsRunning ? "Activa" : "Desactivada"),
+            (L.T("Barra"), S.Taskbar.IsRunning ? L.T("Activa") : L.T("Desactivada")),
             ("TAP", tap.State + (tap.Status is { } st ? $"  ·  frames={st.Frames} fill={st.Fill} stroke={st.Stroke} peek={st.Peek}" : "")),
-            ("Problema activo", tap.ActiveIssue ?? "Ninguno"),
-            ("Último build OK", S.Settings.App.Diagnostics.LastGoodWindowsBuild ?? "—"),
+            (L.T("Problema activo"), tap.ActiveIssue ?? L.T("Ninguno")),
+            (L.T("Último build OK"), S.Settings.App.Diagnostics.LastGoodWindowsBuild ?? "—"),
         };
-        if (tap.LastError is { } err) rows.Add(("Último error del TAP", err));
+        if (tap.LastError is { } err) rows.Add((L.T("Último error del TAP"), err));
 
         EnvGrid.Children.Clear();
         EnvGrid.RowDefinitions.Clear();
@@ -102,7 +102,7 @@ public partial class DiagnosticsPage : UserControl
     private void Reset_Click(object sender, RoutedEventArgs e)
     {
         S.Reports.ResetSignatures();
-        S.Osd.ShowMessage("", "Se volverá a avisar de los problemas ya vistos");
+        S.Osd.ShowMessage("", L.T("Se volverá a avisar de los problemas ya vistos"));
     }
 
     private void Open_Click(object sender, RoutedEventArgs e)
@@ -118,7 +118,7 @@ public partial class DiagnosticsPage : UserControl
             S.Osd.ShowMessage("\uE7BA", Tools.ClipboardHelper.FailedMessage);
             return;
         }
-        S.Osd.ShowMessage("", "Reporte copiado (Markdown)");
+        S.Osd.ShowMessage("", L.T("Reporte copiado (Markdown)"));
     }
 
     private void Issue_Click(object sender, RoutedEventArgs e)
@@ -128,7 +128,7 @@ public partial class DiagnosticsPage : UserControl
         if (!S.Reports.HasRepository)
         {
             RepoBox.Focus();
-            S.Osd.ShowMessage("", "Primero configurá la URL del repositorio");
+            S.Osd.ShowMessage("", L.T("Primero configurá la URL del repositorio"));
             return;
         }
         ReportService.Open(Path.GetDirectoryName(r.Path)!); // para arrastrar el .md al issue

@@ -1,31 +1,32 @@
 <UserControl x:Class="Prisma.App.UI.Pages.AppearanceEditor"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:Prisma.App.Localization"
              xmlns:ui="clr-namespace:Prisma.App.UI"
              xmlns:c="clr-namespace:Prisma.App.UI.Controls">
     <StackPanel Margin="0,8,0,4">
-        <c:SettingRow x:Name="EnabledRow" Title="Usar este estado" Description="Si está apagado, se usa el siguiente estado que corresponda.">
+        <c:SettingRow x:Name="EnabledRow" Title="{l:T 'Usar este estado'}" Description="{l:T 'Si está apagado, se usa el siguiente estado que corresponda.'}">
             <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding Enabled}" />
         </c:SettingRow>
-        <c:SettingRow Title="Efecto" Description="Transparente deja ver el fondo; desenfoque y acrílico lo difuminan con el color como tinte. Opaco usa el color sin transparencia.">
+        <c:SettingRow Title="{l:T 'Efecto'}" Description="{l:T 'Transparente deja ver el fondo; desenfoque y acrílico lo difuminan con el color como tinte. Opaco usa el color sin transparencia.'}">
             <ComboBox x:Name="AccentBox" Width="190" ItemsSource="{x:Static ui:Labels.Accents}" DisplayMemberPath="Label"
                       SelectedValuePath="Value" SelectedValue="{Binding Accent}" SelectionChanged="OnAccentChanged" />
         </c:SettingRow>
-        <c:SettingRow x:Name="BlurRow" Title="Intensidad del desenfoque"
-                      Description="Radio en píxeles: con menos se ve más lo que hay detrás. El acrílico de Windows usa 30.">
+        <c:SettingRow x:Name="BlurRow" Title="{l:T 'Intensidad del desenfoque'}"
+                      Description="{l:T 'Radio en píxeles: con menos se ve más lo que hay detrás. El acrílico de Windows usa 30.'}">
             <StackPanel Orientation="Horizontal">
                 <Slider Width="160" Minimum="0" Maximum="50" IsSnapToTickEnabled="True" TickFrequency="1" IsMoveToPointEnabled="True"
                         Value="{Binding BlurRadius}" VerticalAlignment="Center" />
                 <TextBlock Text="{Binding BlurRadius}" Width="30" TextAlignment="Right" VerticalAlignment="Center" />
             </StackPanel>
         </c:SettingRow>
-        <c:SettingRow Title="Color" Description="Tinte #RRGGBBAA. Con alfa 0 no hay tinte.">
+        <c:SettingRow Title="{l:T 'Color'}" Description="{l:T 'Tinte #RRGGBBAA. Con alfa 0 no hay tinte.'}">
             <c:ColorField Value="{Binding Color}" />
         </c:SettingRow>
-        <c:SettingRow Title="Botón «Mostrar escritorio»" Description="La franja del extremo derecho de la barra.">
+        <c:SettingRow Title="{l:T 'Botón «Mostrar escritorio»'}" Description="{l:T 'La franja del extremo derecho de la barra.'}">
             <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ShowPeek}" />
         </c:SettingRow>
-        <c:SettingRow Title="Línea superior" Description="Borde fino que Windows 11 dibuja arriba de la barra.">
+        <c:SettingRow Title="{l:T 'Línea superior'}" Description="{l:T 'Borde fino que Windows 11 dibuja arriba de la barra.'}">
             <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ShowLine}" />
         </c:SettingRow>
         <TextBlock x:Name="RulesText" Style="{StaticResource Caption}" Margin="4,6,0,0" Visibility="Collapsed" />

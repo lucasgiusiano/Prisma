@@ -25,22 +25,22 @@ public partial class AudioPage : UserControl
         IconStyleCombo.ItemsSource = new[]
         {
             new Option<OsdIconStyle>("Prisma (Fluent)", OsdIconStyle.Fluent),
-            new Option<OsdIconStyle>("Windows (panel de sonido)", OsdIconStyle.System),
+            new Option<OsdIconStyle>(L.T("Windows (panel de sonido)"), OsdIconStyle.System),
         };
         PositionCombo.ItemsSource = new[]
         {
-            new Option<OsdPosition>("Arriba al centro", OsdPosition.TopCenter),
-            new Option<OsdPosition>("Abajo al centro", OsdPosition.BottomCenter),
-            new Option<OsdPosition>("Arriba a la izquierda", OsdPosition.TopLeft),
-            new Option<OsdPosition>("Arriba a la derecha", OsdPosition.TopRight),
-            new Option<OsdPosition>("Abajo a la izquierda", OsdPosition.BottomLeft),
-            new Option<OsdPosition>("Abajo a la derecha", OsdPosition.BottomRight),
+            new Option<OsdPosition>(L.T("Arriba al centro"), OsdPosition.TopCenter),
+            new Option<OsdPosition>(L.T("Abajo al centro"), OsdPosition.BottomCenter),
+            new Option<OsdPosition>(L.T("Arriba a la izquierda"), OsdPosition.TopLeft),
+            new Option<OsdPosition>(L.T("Arriba a la derecha"), OsdPosition.TopRight),
+            new Option<OsdPosition>(L.T("Abajo a la izquierda"), OsdPosition.BottomLeft),
+            new Option<OsdPosition>(L.T("Abajo a la derecha"), OsdPosition.BottomRight),
         };
 
         MixerModeCombo.ItemsSource = new[]
         {
-            new Option<MixerAppsMode>("Todas", MixerAppsMode.All),
-            new Option<MixerAppsMode>("Solo las elegidas (hasta 5)", MixerAppsMode.Pinned),
+            new Option<MixerAppsMode>(L.T("Todas"), MixerAppsMode.All),
+            new Option<MixerAppsMode>(L.T("Solo las elegidas (hasta 5)"), MixerAppsMode.Pinned),
         };
 
         Loaded += (_, _) =>
@@ -70,8 +70,8 @@ public partial class AudioPage : UserControl
     {
         var playback = _flow == AudioFlow.Playback;
         FlowPanel.DataContext = A.For(_flow);
-        HotkeysHeader.Text = playback ? "Atajos de reproducción" : "Atajos de grabación";
-        MuteRow.Title = playback ? "Paso «Silencio» en la rotación" : "Paso «Micrófono silenciado» en la rotación";
+        HotkeysHeader.Text = playback ? L.T("Atajos de reproducción") : L.T("Atajos de grabación");
+        MuteRow.Title = playback ? L.T("Paso «Silencio» en la rotación") : L.T("Paso «Micrófono silenciado» en la rotación");
         MuteRow.Icon = AudioIcons.Glyph(null, _flow);
         Rebuild();
     }
@@ -173,10 +173,10 @@ public partial class AudioPage : UserControl
 
         KnownAppsList.ItemsSource = rows;
         NoKnownApps.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        PinCounter.Text = $"{pinned.Count} de {MixerArrangement.MaxPinned}";
+        PinCounter.Text = L.F("{0} de {1}", pinned.Count, MixerArrangement.MaxPinned);
         PinCounter.Foreground = (Brush)FindResource(pinned.Count >= MixerArrangement.MaxPinned ? "Warn" : "TextSecondary");
         PinnedPanel.Opacity = A.MixerApps == MixerAppsMode.Pinned ? 1 : 0.55;
-        PinnedPanel.ToolTip = A.MixerApps == MixerAppsMode.Pinned ? null : "Se usan con «Apps en el panel: Solo las elegidas».";
+        PinnedPanel.ToolTip = A.MixerApps == MixerAppsMode.Pinned ? null : L.T("Se usan con «Apps en el panel: Solo las elegidas».");
     }
 
     internal void SetPinned(string key, bool pin)
@@ -184,7 +184,7 @@ public partial class AudioPage : UserControl
         if (pin)
         {
             if (!MixerArrangement.TryPin(A.PinnedApps, key))
-                S.Osd.ShowMessage("\uE7BA", $"Ya hay {MixerArrangement.MaxPinned} apps elegidas. Quitá una para agregar otra.");
+                S.Osd.ShowMessage("\uE7BA", L.F("Ya hay {0} apps elegidas. Quitá una para agregar otra.", MixerArrangement.MaxPinned));
         }
         else MixerArrangement.Unpin(A.PinnedApps, key);
         Dispatcher.BeginInvoke(RebuildApps);
@@ -231,7 +231,7 @@ public partial class AudioPage : UserControl
         public bool CanMoveUp { get; init; }
         public bool CanMoveDown { get; init; }
         public bool CanToggle => _pinned || A.PinnedApps.Count < MixerArrangement.MaxPinned;
-        public string ToggleHint => CanToggle ? "Mostrar en el panel" : "Ya hay 5 apps elegidas. Quitá una para agregar otra.";
+        public string ToggleHint => CanToggle ? L.T("Mostrar en el panel") : L.T("Ya hay 5 apps elegidas. Quitá una para agregar otra.");
 
         public bool IsPinned
         {

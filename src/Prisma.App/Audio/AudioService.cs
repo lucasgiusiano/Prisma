@@ -25,11 +25,11 @@ public sealed class AudioDevice
 
     public string StateLabel => State switch
     {
-        DEVICE_STATE_ACTIVE => "Conectado",
-        DEVICE_STATE_UNPLUGGED => "Desconectado",
-        DEVICE_STATE_DISABLED => "Deshabilitado",
-        DEVICE_STATE_NOTPRESENT => "No presente",
-        _ => "No encontrado",
+        DEVICE_STATE_ACTIVE => L.T("Conectado"),
+        DEVICE_STATE_UNPLUGGED => L.T("Desconectado"),
+        DEVICE_STATE_DISABLED => L.T("Deshabilitado"),
+        DEVICE_STATE_NOTPRESENT => L.T("No presente"),
+        _ => L.T("No encontrado"),
     };
 }
 
@@ -228,14 +228,14 @@ public sealed class AudioService : IDisposable
     /// <summary>Pasa al siguiente (+1) o anterior (-1) dispositivo marcado.</summary>
     public void Cycle(AudioFlow flow, int direction, AudioSwitchSource source = AudioSwitchSource.Hotkey)
     {
-        if (_enumerator is null) { Failed?.Invoke("Audio no disponible"); return; }
+        if (_enumerator is null) { Failed?.Invoke(L.T("Audio no disponible")); return; }
         RefreshDefaults(raise: false);
         ValidateMuteState(flow);
 
         var fs = _settings.For(flow);
         if (fs.Rotation.Count == 0 && !fs.MuteStep)
         {
-            Failed?.Invoke($"Elegí los dispositivos de {(flow == AudioFlow.Playback ? "salida" : "entrada")} en Prisma › Audio");
+            Failed?.Invoke((flow == AudioFlow.Playback ? L.T("Elegí los dispositivos de salida en Prisma › Audio") : L.T("Elegí los dispositivos de entrada en Prisma › Audio")));
             return;
         }
 
@@ -249,7 +249,7 @@ public sealed class AudioService : IDisposable
             failed.Add(next);
             cursor = next;
         }
-        Failed?.Invoke(_settings.SkipDisconnected ? "Ningún dispositivo marcado está conectado" : "No se pudo cambiar el dispositivo");
+        Failed?.Invoke(_settings.SkipDisconnected ? L.T("Ningún dispositivo marcado está conectado") : L.T("No se pudo cambiar el dispositivo"));
     }
 
     private bool IsAvailable(string id)
@@ -266,7 +266,7 @@ public sealed class AudioService : IDisposable
         var flow = device?.Flow ?? _settings.Find(id)?.Flow ?? AudioFlow.Playback;
         ValidateMuteState(flow);
         if (TrySwitch(flow, id, source)) return true;
-        Failed?.Invoke($"No se pudo cambiar a {(device is null ? "ese dispositivo" : DisplayName(device))}");
+        Failed?.Invoke((device is null ? L.T("No se pudo cambiar a ese dispositivo") : L.F("No se pudo cambiar a {0}", DisplayName(device))));
         return false;
     }
 

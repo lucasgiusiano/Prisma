@@ -1,3 +1,4 @@
+using Prisma.Core.Localization;
 using System.Globalization;
 using Prisma.Core.Settings;
 
@@ -80,9 +81,9 @@ public static class BrightnessSchedule
     public static string DayHint(DateTime at, DateTime now) => (at.Date - now.Date).Days switch
     {
         0 => "",
-        -1 => " de ayer",
-        1 => " de mañana",
-        _ => " del " + at.ToString("dddd", CultureInfo.GetCultureInfo("es-ES")),
+        -1 => " " + L.T("de ayer"),
+        1 => " " + L.T("de mañana"),
+        _ => " " + L.F("del {0}", at.ToString("dddd", L.Culture)),
     };
 
     private static readonly string[] Short = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
@@ -90,11 +91,11 @@ public static class BrightnessSchedule
     public static string DescribeDays(IReadOnlyCollection<DayOfWeek> days)
     {
         var set = days.ToHashSet();
-        if (set.Count is 0 or 7) return "Todos los días";
+        if (set.Count is 0 or 7) return L.T("Todos los días");
         var weekdays = new[] { DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday };
-        if (set.Count == 5 && weekdays.All(set.Contains)) return "Lunes a viernes";
-        if (set.Count == 2 && set.Contains(DayOfWeek.Saturday) && set.Contains(DayOfWeek.Sunday)) return "Fines de semana";
+        if (set.Count == 5 && weekdays.All(set.Contains)) return L.T("Lunes a viernes");
+        if (set.Count == 2 && set.Contains(DayOfWeek.Saturday) && set.Contains(DayOfWeek.Sunday)) return L.T("Fines de semana");
         // Orden de lunes a domingo.
-        return string.Join(", ", set.OrderBy(d => ((int)d + 6) % 7).Select(d => Short[(int)d]));
+        return string.Join(", ", set.OrderBy(d => ((int)d + 6) % 7).Select(d => L.Current == L.Base ? Short[(int)d] : L.Culture.DateTimeFormat.AbbreviatedDayNames[(int)d]));
     }
 }

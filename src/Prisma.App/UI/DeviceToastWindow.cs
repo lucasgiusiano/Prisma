@@ -67,8 +67,8 @@ public sealed class DeviceToastWindow : Window
     /// <summary>Muestra el cambio. Si ya está visible, se actualiza en el lugar (no se apilan).</summary>
     public void Show(AudioSwitchInfo info, string name, AudioSettings settings)
     {
-        _title.Text = info.Flow == AudioFlow.Playback ? "Dispositivo de reproducción" : "Dispositivo de grabación";
-        _name.Text = info.IsMute ? (info.Flow == AudioFlow.Playback ? "Silencio" : "Micrófono silenciado") : name;
+        _title.Text = info.Flow == AudioFlow.Playback ? L.T("Dispositivo de reproducción") : L.T("Dispositivo de grabación");
+        _name.Text = info.IsMute ? (info.Flow == AudioFlow.Playback ? L.T("Silencio") : L.T("Micrófono silenciado")) : name;
 
         var system = settings.IconStyle == OsdIconStyle.System && !info.IsMute ? AudioIcons.SystemIcon(info.Device) : null;
         _image.Source = system;

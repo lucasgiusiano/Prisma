@@ -61,7 +61,7 @@ public partial class FlyoutWindow : Window
 
         TaskbarTile.IsChecked = S.Taskbar.IsRunning;
         AwakeTile.IsChecked = S.Awake.IsActive;
-        AwakeLabel.Text = S.Awake.IsActive ? "Despierto · " + S.Awake.Describe().ToLowerInvariant() : "Mantener despierto";
+        AwakeLabel.Text = S.Awake.IsActive ? L.T("Despierto") + " · " + S.Awake.Describe().ToLowerInvariant() : L.T("Mantener despierto");
         ColorTile.IsChecked = false;
         TextTile.IsChecked = false;
 
@@ -69,7 +69,7 @@ public partial class FlyoutWindow : Window
 
         var issue = S.Taskbar.IsRunning ? S.Taskbar.Tap.ActiveIssue : null;
         IssueBanner.Visibility = issue is null ? Visibility.Collapsed : Visibility.Visible;
-        IssueText.Text = "La barra no se está aplicando bien (posible cambio de Windows). Ver reporte.";
+        IssueText.Text = L.T("La barra no se está aplicando bien (posible cambio de Windows). Ver reporte.");
     }
 
     // ------------------------------------------------------------------ brillo
@@ -93,14 +93,14 @@ public partial class FlyoutWindow : Window
         if (active is not null)
         {
             text.Add(ShortLabel(active.Entry));
-            tip.Add($"Horario vigente: {ShortLabel(active.Entry)}, desde las {active.Entry.Time}{BrightnessSchedule.DayHint(active.At, now)}");
+            tip.Add(L.F("Horario vigente: {0}, desde las {1}{2}", ShortLabel(active.Entry), active.Entry.Time, BrightnessSchedule.DayHint(active.At, now)));
         }
         if (next is not null)
         {
             // Dentro de las próximas 24 h la hora sola ya es clara.
             var day = next.At - now < TimeSpan.FromDays(1) ? "" : BrightnessSchedule.DayHint(next.At, now);
-            text.Add($"{ShortLabel(next.Entry)} a las {next.Entry.Time}{day}");
-            tip.Add($"Próximo: {ShortLabel(next.Entry)}, a las {next.Entry.Time}{BrightnessSchedule.DayHint(next.At, now)}");
+            text.Add(L.F("{0} a las {1}{2}", ShortLabel(next.Entry), next.Entry.Time, day));
+            tip.Add(L.F("Próximo: {0}, a las {1}{2}", ShortLabel(next.Entry), next.Entry.Time, BrightnessSchedule.DayHint(next.At, now)));
         }
         ScheduleText.Text = string.Join(" · ", text);
         ScheduleText.ToolTip = string.Join("\n", tip);
@@ -109,8 +109,8 @@ public partial class FlyoutWindow : Window
 
     private static string ShortLabel(BrightnessScheduleEntry e) =>
         e.Target == ScheduleTarget.Preset ? e.Preset
-        : e.PerMonitor.Count == 0 && e.Global is { } g ? $"Brillo al {g}%"
-        : "Brillo propio";
+        : e.PerMonitor.Count == 0 && e.Global is { } g ? L.F("Brillo al {0}%", g)
+        : L.T("Brillo propio");
 
     // ------------------------------------------------------------------ diseño (todo junto / pestañas)
 
@@ -180,8 +180,8 @@ public partial class FlyoutWindow : Window
             d.IsActive || !a.SkipDisconnected,
             d.IsActive ? d.Name : $"{d.Name} ({d.StateLabel.ToLowerInvariant()})")).ToList();
         if (a.For(flow).MuteStep)
-            chips.Add(new AudioChip(flow, null, flow == AudioFlow.Playback ? "Silencio" : "Silenciado", AudioIcons.Glyph(null, flow), muted, true,
-                "Silenciar el dispositivo actual"));
+            chips.Add(new AudioChip(flow, null, flow == AudioFlow.Playback ? L.T("Silencio") : L.T("Silenciado"), AudioIcons.Glyph(null, flow), muted, true,
+                L.T("Silenciar el dispositivo actual")));
         return chips;
     }
 
@@ -210,8 +210,8 @@ public partial class FlyoutWindow : Window
         if (row.App is { IsSystem: false } app && mixer.CanRoute)
         {
             var current = mixer.GetAppDevice(app);
-            var playIn = new MenuItem { Header = "Reproducir en" };
-            var byDefault = new MenuItem { Header = "Predeterminado", IsCheckable = true, IsChecked = current is null };
+            var playIn = new MenuItem { Header = L.T("Reproducir en") };
+            var byDefault = new MenuItem { Header = L.T("Predeterminado"), IsCheckable = true, IsChecked = current is null };
             byDefault.Click += (_, _) => Route(app, null);
             playIn.Items.Add(byDefault);
             playIn.Items.Add(new Separator());
@@ -236,14 +236,14 @@ public partial class FlyoutWindow : Window
         var full = !pinned && S.Settings.App.Audio.PinnedApps.Count >= MixerArrangement.MaxPinned;
         var pin = new MenuItem
         {
-            Header = pinned ? "Quitar del panel" : full ? $"Fijar en el panel (máximo {MixerArrangement.MaxPinned})" : "Fijar en el panel",
+            Header = pinned ? L.T("Quitar del panel") : full ? L.F("Fijar en el panel (máximo {0})", MixerArrangement.MaxPinned) : L.T("Fijar en el panel"),
             IsEnabled = !full,
             ToolTip = S.Settings.App.Audio.MixerApps == MixerAppsMode.All
-                ? "Las apps fijadas se usan en el modo «Solo las elegidas» (Prisma › Audio)."
+                ? L.T("Las apps fijadas se usan en el modo «Solo las elegidas» (Prisma › Audio).")
                 : null,
         };
         ToolTipService.SetShowOnDisabled(pin, true);
-        if (full) pin.ToolTip = "Ya hay 5 apps elegidas. Quitá una para agregar otra.";
+        if (full) pin.ToolTip = L.T("Ya hay 5 apps elegidas. Quitá una para agregar otra.");
         pin.Click += (_, _) => _mixer.TogglePin(row.Key);
         menu.Items.Add(pin);
 
@@ -259,7 +259,7 @@ public partial class FlyoutWindow : Window
     private void Route(MixerApp app, string? deviceId)
     {
         if (!S.Mixer.RouteApp(app, deviceId))
-            S.Osd.ShowMessage("", $"No se pudo mover {app.Name}");
+            S.Osd.ShowMessage("", L.F("No se pudo mover {0}", app.Name));
         _mixer.RefreshSoon();
     }
 
@@ -367,7 +367,7 @@ public partial class FlyoutWindow : Window
                 S.Osd.ShowMessage("\uE7BA", Tools.ClipboardHelper.FailedMessage);
                 return;
             }
-            S.Osd.ShowMessage("", $"{S.ColorPicker.Format(hex)} copiado", new System.Windows.Media.BrushConverter().ConvertFromString(hex) as System.Windows.Media.Brush);
+            S.Osd.ShowMessage("", L.F("{0} copiado", S.ColorPicker.Format(hex)), new System.Windows.Media.BrushConverter().ConvertFromString(hex) as System.Windows.Media.Brush);
         }
     }
 

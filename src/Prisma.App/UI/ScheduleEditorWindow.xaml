@@ -1,22 +1,23 @@
 <Window x:Class="Prisma.App.UI.ScheduleEditorWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:Prisma.App.Localization"
         xmlns:c="clr-namespace:Prisma.App.UI.Controls"
-        Title="Horario de brillo" Width="640" SizeToContent="Height" ResizeMode="NoResize"
+        Title="{l:T 'Horario de brillo'}" Width="640" SizeToContent="Height" ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         Background="{StaticResource BgElevated}" Foreground="{StaticResource TextPrimary}"
         FontFamily="{StaticResource UiFont}">
     <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="860">
         <StackPanel Margin="28,22,28,22">
-            <TextBlock x:Name="Heading" Text="Nuevo horario" Style="{StaticResource PageTitle}" FontSize="22" />
+            <TextBlock x:Name="Heading" Text="{l:T 'Nuevo horario'}" Style="{StaticResource PageTitle}" FontSize="22" />
             <TextBlock Style="{StaticResource PageSubtitle}" Margin="0,0,0,16"
-                       Text="A la hora elegida se aplica el brillo. Si después lo cambiás a mano, se respeta hasta el próximo horario." />
+                       Text="{l:T 'A la hora elegida se aplica el brillo. Si después lo cambiás a mano, se respeta hasta el próximo horario.'}" />
 
-            <c:SettingRow Icon="&#xE73E;" Title="Activo" Description="Desactivalo para pausarlo sin borrarlo.">
+            <c:SettingRow Icon="&#xE73E;" Title="{l:T 'Activo'}" Description="{l:T 'Desactivalo para pausarlo sin borrarlo.'}">
                 <CheckBox x:Name="EnabledSwitch" Style="{StaticResource Switch}" />
             </c:SettingRow>
 
-            <c:SettingRow Icon="&#xE823;" Title="Hora">
+            <c:SettingRow Icon="&#xE823;" Title="{l:T 'Hora'}">
                 <StackPanel Orientation="Horizontal">
                     <ComboBox x:Name="HourCombo" Width="74" />
                     <TextBlock Text=":" FontSize="16" Margin="8,0" VerticalAlignment="Center" />
@@ -30,31 +31,31 @@
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource Icon}" Text="&#xE787;" FontSize="18" Margin="2,0,16,0" />
                             <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="Días" FontSize="14" />
+                                <TextBlock Text="{l:T 'Días'}" FontSize="14" />
                                 <TextBlock x:Name="DaysSummary" Style="{StaticResource Caption}" Margin="0,2,0,0" />
                             </StackPanel>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                            <Button Style="{StaticResource Chip}" Content="Todos" Click="AllDays_Click" />
-                            <Button Style="{StaticResource Chip}" Content="Lun a vie" Click="Weekdays_Click" />
-                            <Button Style="{StaticResource Chip}" Content="Fin de semana" Click="Weekend_Click" />
+                            <Button Style="{StaticResource Chip}" Content="{l:T 'Todos'}" Click="AllDays_Click" />
+                            <Button Style="{StaticResource Chip}" Content="{l:T 'Lun a vie'}" Click="Weekdays_Click" />
+                            <Button Style="{StaticResource Chip}" Content="{l:T 'Fin de semana'}" Click="Weekend_Click" />
                         </StackPanel>
                     </Grid>
                     <StackPanel x:Name="DayChips" Orientation="Horizontal" Margin="36,12,0,0" />
                 </StackPanel>
             </Border>
 
-            <TextBlock Text="Qué aplicar" Style="{StaticResource Section}" Margin="2,16,0,8" />
+            <TextBlock Text="{l:T 'Qué aplicar'}" Style="{StaticResource Section}" Margin="2,16,0,8" />
             <Border Style="{StaticResource CardBorder}" Padding="18,16">
                 <StackPanel>
-                    <RadioButton x:Name="PresetMode" GroupName="Target" Content="Un nivel guardado" FontSize="13.5" Checked="Target_Checked" />
+                    <RadioButton x:Name="PresetMode" GroupName="Target" Content="{l:T 'Un nivel guardado'}" FontSize="13.5" Checked="Target_Checked" />
                     <StackPanel x:Name="PresetPanel" Orientation="Horizontal" Margin="28,8,0,16">
                         <ComboBox x:Name="PresetCombo" Width="220" SelectionChanged="PresetCombo_Changed" />
                         <TextBlock x:Name="PresetSummary" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="12,0,0,0"
                                    MaxWidth="260" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
                     </StackPanel>
 
-                    <RadioButton x:Name="CustomMode" GroupName="Target" Content="Un brillo específico" FontSize="13.5" Checked="Target_Checked" />
+                    <RadioButton x:Name="CustomMode" GroupName="Target" Content="{l:T 'Un brillo específico'}" FontSize="13.5" Checked="Target_Checked" />
                     <Border x:Name="CustomPanel" Margin="28,10,0,0">
                         <c:LevelEditor x:Name="Editor" />
                     </Border>
@@ -64,8 +65,8 @@
             <TextBlock x:Name="ErrorText" Foreground="{StaticResource Bad}" Margin="2,10,0,0" TextWrapping="Wrap" Visibility="Collapsed" />
 
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
-                <Button Content="Cancelar" Padding="18,7" Margin="0,0,8,0" IsCancel="True" />
-                <Button Content="Guardar" Style="{StaticResource AccentButton}" Padding="22,7" IsDefault="True" Click="Save_Click" />
+                <Button Content="{l:T 'Cancelar'}" Padding="18,7" Margin="0,0,8,0" IsCancel="True" />
+                <Button Content="{l:T 'Guardar'}" Style="{StaticResource AccentButton}" Padding="22,7" IsDefault="True" Click="Save_Click" />
             </StackPanel>
         </StackPanel>
     </ScrollViewer>

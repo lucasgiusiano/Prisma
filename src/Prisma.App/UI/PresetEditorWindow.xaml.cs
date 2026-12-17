@@ -17,7 +17,7 @@ public partial class PresetEditorWindow : Window
         InitializeComponent();
         DialogChrome.Apply(this);
         _original = preset;
-        Heading.Text = preset is null ? "Nuevo nivel" : "Editar nivel";
+        Heading.Text = preset is null ? L.T("Nuevo nivel") : L.T("Editar nivel");
         NameBox.Text = preset?.Name ?? NextName();
         HotkeyInput.Hotkey = preset?.Hotkey;
         Editor.Load(preset);
@@ -27,22 +27,22 @@ public partial class PresetEditorWindow : Window
     private static string NextName()
     {
         for (var i = B.Presets.Count + 1; ; i++)
-            if (S.Brightness.FindPreset($"Nivel {i}") is null) return $"Nivel {i}";
+            if (S.Brightness.FindPreset(L.F("Nivel {0}", i)) is null) return L.F("Nivel {0}", i);
     }
 
     private void Save_Click(object sender, RoutedEventArgs e)
     {
         var name = NameBox.Text.Trim();
-        if (name.Length == 0) { Error("Ponele un nombre."); return; }
+        if (name.Length == 0) { Error(L.T("Ponele un nombre.")); return; }
         if (B.Presets.Any(p => p != _original && p.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
         {
-            Error($"Ya hay un nivel que se llama «{name}».");
+            Error(L.F("Ya hay un nivel que se llama «{0}».", name));
             return;
         }
 
         var target = _original ?? new BrightnessPreset();
         var draft = new BrightnessPreset();
-        if (!Editor.TrySave(draft)) { Error("Marcá al menos un monitor."); return; }
+        if (!Editor.TrySave(draft)) { Error(L.T("Marcá al menos un monitor.")); return; }
 
         var oldName = target.Name;
         target.Name = name;

@@ -1,6 +1,7 @@
 <Window x:Class="Prisma.App.UI.FlyoutWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:Prisma.App.Localization"
         Title="Prisma" Width="380" SizeToContent="Height"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True"
@@ -85,11 +86,11 @@
 
                 <TextBlock Grid.Column="3" Text="{Binding Volume}" TextAlignment="Right" VerticalAlignment="Center" FontSize="12"
                            Foreground="{StaticResource TextSecondary}" Visibility="{Binding IsPlaying, Converter={StaticResource BoolToVis}}" />
-                <Button Grid.Column="4" Style="{StaticResource RowButton}" Margin="4,0,0,0" ToolTip="Silenciar" Click="AppMute_Click"
+                <Button Grid.Column="4" Style="{StaticResource RowButton}" Margin="4,0,0,0" ToolTip="{l:T 'Silenciar'}" Click="AppMute_Click"
                         IsEnabled="{Binding IsPlaying}">
                     <TextBlock Style="{StaticResource Icon}" Text="{Binding MuteGlyph}" FontSize="13" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
                 </Button>
-                <Button Grid.Column="5" Style="{StaticResource RowButton}" ToolTip="Más opciones" Click="AppMore_Click">
+                <Button Grid.Column="5" Style="{StaticResource RowButton}" ToolTip="{l:T 'Más opciones'}" Click="AppMore_Click">
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE712;" FontSize="13" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
                 </Button>
             </Grid>
@@ -113,7 +114,7 @@
                     </Border>
                 </Grid>
                 <TextBlock Grid.Column="2" Text="{Binding Volume}" TextAlignment="Right" VerticalAlignment="Center" FontSize="13" />
-                <Button Grid.Column="3" Style="{StaticResource RowButton}" Margin="4,0,0,0" ToolTip="Silenciar" Click="DeviceMute_Click">
+                <Button Grid.Column="3" Style="{StaticResource RowButton}" Margin="4,0,0,0" ToolTip="{l:T 'Silenciar'}" Click="DeviceMute_Click">
                     <TextBlock Style="{StaticResource Icon}" Text="{Binding MuteGlyph}" FontSize="13" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
                 </Button>
             </Grid>
@@ -150,10 +151,10 @@
                     <TextBlock Text="Prisma" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                    <Button Style="{StaticResource SubtleButton}" ToolTip="Releer monitores y audio" Click="Refresh_Click">
+                    <Button Style="{StaticResource SubtleButton}" ToolTip="{l:T 'Releer monitores y audio'}" Click="Refresh_Click">
                         <TextBlock Style="{StaticResource Icon}" Text="&#xE72C;" FontSize="14" />
                     </Button>
-                    <Button Style="{StaticResource SubtleButton}" ToolTip="Configuración" Click="Settings_Click">
+                    <Button Style="{StaticResource SubtleButton}" ToolTip="{l:T 'Configuración'}" Click="Settings_Click">
                         <TextBlock Style="{StaticResource Icon}" Text="&#xE713;" FontSize="14" />
                     </Button>
                 </StackPanel>
@@ -165,19 +166,19 @@
                     <RadioButton x:Name="TabBrightness" Style="{StaticResource Segment}" GroupName="FlyoutTab" Tag="brightness" Checked="Tab_Checked">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource Icon}" Text="&#xE706;" FontSize="13" Margin="0,0,6,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
-                            <TextBlock Text="Brillo" />
+                            <TextBlock Text="{l:T 'Brillo'}" />
                         </StackPanel>
                     </RadioButton>
                     <RadioButton x:Name="TabAudio" Style="{StaticResource Segment}" GroupName="FlyoutTab" Tag="audio" Checked="Tab_Checked">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource Icon}" Text="&#xE767;" FontSize="13" Margin="0,0,6,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
-                            <TextBlock Text="Audio" />
+                            <TextBlock Text="{l:T 'Audio'}" />
                         </StackPanel>
                     </RadioButton>
                     <RadioButton x:Name="TabTools" Style="{StaticResource Segment}" GroupName="FlyoutTab" Tag="tools" Checked="Tab_Checked">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource Icon}" Text="&#xE90F;" FontSize="13" Margin="0,0,6,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
-                            <TextBlock Text="Herramientas" />
+                            <TextBlock Text="{l:T 'Herramientas'}" />
                         </StackPanel>
                     </RadioButton>
                 </UniformGrid>
@@ -188,7 +189,7 @@
                     <!-- ============================== brillo -->
                     <StackPanel x:Name="BrightnessSection" Margin="16,6,16,4">
                         <DockPanel Margin="0,0,0,6">
-                            <TextBlock Text="Brillo" Style="{StaticResource Caption}" />
+                            <TextBlock Text="{l:T 'Brillo'}" Style="{StaticResource Caption}" />
                             <TextBlock x:Name="ScheduleText" Style="{StaticResource Caption}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
                                        HorizontalAlignment="Right" Margin="12,0,0,0" Visibility="Collapsed" />
                         </DockPanel>
@@ -218,7 +219,7 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <TextBlock x:Name="NoMonitors" Text="No se detectaron monitores con DDC/CI. Activalo en el menú del monitor."
+                        <TextBlock x:Name="NoMonitors" Text="{l:T 'No se detectaron monitores con DDC/CI. Activalo en el menú del monitor.'}"
                                    Style="{StaticResource Caption}" Visibility="Collapsed" Margin="0,0,0,8" />
                         <ItemsControl x:Name="PresetList" ItemsPanel="{StaticResource WrapItems}">
                             <ItemsControl.ItemTemplate>
@@ -234,7 +235,7 @@
 
                     <!-- ============================== audio -->
                     <StackPanel x:Name="AudioSection" Margin="16,2,12,4">
-                        <TextBlock Text="Salida de audio" Style="{StaticResource Caption}" Margin="0,0,0,6" />
+                        <TextBlock Text="{l:T 'Salida de audio'}" Style="{StaticResource Caption}" Margin="0,0,0,6" />
                         <ItemsControl x:Name="PlaybackChips" ItemTemplate="{StaticResource AudioChipTemplate}" ItemsPanel="{StaticResource WrapItems}" />
 
                         <StackPanel x:Name="MixerPanel">
@@ -263,7 +264,7 @@
                             </ItemsControl>
                         </StackPanel>
 
-                        <TextBlock Text="Entrada de audio" Style="{StaticResource Caption}" Margin="0,8,0,6" />
+                        <TextBlock Text="{l:T 'Entrada de audio'}" Style="{StaticResource Caption}" Margin="0,8,0,6" />
                         <ItemsControl x:Name="RecordingChips" ItemTemplate="{StaticResource AudioChipTemplate}" ItemsPanel="{StaticResource WrapItems}" />
                         <ContentControl x:Name="InputMaster" Content="{Binding Input}" ContentTemplate="{StaticResource DeviceRow}" Focusable="False"
                                         Visibility="{Binding HasInput, Converter={StaticResource BoolToVis}}" />
@@ -277,25 +278,25 @@
                             <ToggleButton x:Name="ColorTile" Style="{StaticResource Tile}" Click="Color_Click">
                                 <StackPanel>
                                     <TextBlock Style="{StaticResource Icon}" Text="&#xE790;" HorizontalAlignment="Left" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" />
-                                    <TextBlock Text="Selector de color" FontSize="12.5" Margin="0,6,0,0" />
+                                    <TextBlock Text="{l:T 'Selector de color'}" FontSize="12.5" Margin="0,6,0,0" />
                                 </StackPanel>
                             </ToggleButton>
                             <ToggleButton x:Name="TextTile" Style="{StaticResource Tile}" Click="Text_Click">
                                 <StackPanel>
                                     <TextBlock Style="{StaticResource Icon}" Text="&#xE8C8;" HorizontalAlignment="Left" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" />
-                                    <TextBlock Text="Extraer texto" FontSize="12.5" Margin="0,6,0,0" />
+                                    <TextBlock Text="{l:T 'Extraer texto'}" FontSize="12.5" Margin="0,6,0,0" />
                                 </StackPanel>
                             </ToggleButton>
                             <ToggleButton x:Name="TaskbarTile" Style="{StaticResource Tile}" Click="Taskbar_Click">
                                 <StackPanel>
                                     <TextBlock Style="{StaticResource Icon}" Text="&#xE75B;" HorizontalAlignment="Left" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" />
-                                    <TextBlock Text="Barra personalizada" FontSize="12.5" Margin="0,6,0,0" />
+                                    <TextBlock Text="{l:T 'Barra personalizada'}" FontSize="12.5" Margin="0,6,0,0" />
                                 </StackPanel>
                             </ToggleButton>
                             <ToggleButton x:Name="AwakeTile" Style="{StaticResource Tile}" Click="Awake_Click">
                                 <StackPanel>
                                     <TextBlock Style="{StaticResource Icon}" Text="&#xE945;" HorizontalAlignment="Left" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" />
-                                    <TextBlock x:Name="AwakeLabel" Text="Mantener despierto" FontSize="12.5" Margin="0,6,0,0" />
+                                    <TextBlock x:Name="AwakeLabel" Text="{l:T 'Mantener despierto'}" FontSize="12.5" Margin="0,6,0,0" />
                                 </StackPanel>
                             </ToggleButton>
                         </UniformGrid>
@@ -311,7 +312,7 @@
 
                         <!-- colores recientes -->
                         <StackPanel x:Name="HistoryPanel" Margin="16,10,16,2">
-                            <TextBlock Text="Colores recientes" Style="{StaticResource Caption}" Margin="0,0,0,6" />
+                            <TextBlock Text="{l:T 'Colores recientes'}" Style="{StaticResource Caption}" Margin="0,0,0,6" />
                             <ItemsControl x:Name="HistoryList" ItemsPanel="{StaticResource WrapItems}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>

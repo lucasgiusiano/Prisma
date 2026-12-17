@@ -24,7 +24,7 @@ public sealed class HotkeyBox : TextBox
     /// <summary>Aviso corto que se muestra debajo de la caja.</summary>
     public string? IssueText { get => (string?)GetValue(IssueTextProperty); private set => SetValue(IssueTextProperty, value); }
 
-    private const string Hint = "Hacé clic y apretá la combinación. Supr para borrar.";
+    private static string Hint => L.T("Hacé clic y apretá la combinación. Supr para borrar.");
 
     public HotkeyBox()
     {
@@ -41,7 +41,7 @@ public sealed class HotkeyBox : TextBox
 
     private void Refresh()
     {
-        Text = string.IsNullOrWhiteSpace(Hotkey) ? "Sin atajo" : Hotkey;
+        Text = string.IsNullOrWhiteSpace(Hotkey) ? L.T("Sin atajo") : Hotkey;
         if (IsKeyboardFocused) return; // grabando: se evalúa al terminar
 
         var issue = App.Services?.Hotkeys.Check(Hotkey) ?? HotkeyIssue.None;
@@ -54,7 +54,7 @@ public sealed class HotkeyBox : TextBox
     {
         base.OnGotKeyboardFocus(e);
         App.Services.Hotkeys.Clear(); // si no, la combinación ya registrada dispara su acción
-        Text = "Apretá la combinación…";
+        Text = L.T("Apretá la combinación…");
         IssueLevel = HotkeyIssueLevel.None;
         IssueText = null;
     }
@@ -84,7 +84,7 @@ public sealed class HotkeyBox : TextBox
         var mods = Keyboard.Modifiers;
         if (Keyboard.IsKeyDown(Key.LWin) || Keyboard.IsKeyDown(Key.RWin)) mods |= ModifierKeys.Windows;
         var hk = new Hotkey(mods, key);
-        if (!hk.IsValid) { Text = "Usá al menos un modificador (Ctrl, Alt, Shift, Win)"; return; }
+        if (!hk.IsValid) { Text = L.T("Usá al menos un modificador (Ctrl, Alt, Shift, Win)"); return; }
 
         Hotkey = hk.ToString();
         Keyboard.ClearFocus();

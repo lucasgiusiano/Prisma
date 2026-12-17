@@ -23,8 +23,8 @@ public sealed class DisplayMonitor : INotifyPropertyChanged
     public string BackendLabel => Backend switch
     {
         BrightnessBackend.Ddc => "DDC/CI",
-        BrightnessBackend.Wmi => "Integrada",
-        _ => "No compatible",
+        BrightnessBackend.Wmi => L.T("Integrada"),
+        _ => L.T("No compatible"),
     };
 
     /// <summary>0-100. Cambiarlo desde la UI manda el valor al monitor.</summary>

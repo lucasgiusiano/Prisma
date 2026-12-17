@@ -23,6 +23,8 @@ Prisma reúne en un solo proceso cosas para las que normalmente hacen falta vari
 | **Mantener despierto** | Evita que la PC se suspenda, con duración y atajo. |
 | **Diagnóstico** | Si una actualización de Windows rompe la barra, Prisma lo detecta, se protege y arma un reporte listo para mandar. |
 
+Está en español, inglés, portugués (Brasil), francés, alemán e italiano. Usa el idioma de Windows, o el que elijas en **General → Idioma**.
+
 ## Instalación
 
 **Requisitos:** Windows 11 x64. En Windows 10 (2004 o posterior) funciona casi todo, pero la barra tiene menos opciones.

@@ -54,6 +54,7 @@ Solo hace falta recompilar la DLL nativa si cambia `native/ExplorerTap/`. Fuera 
 ## Convenciones
 
 - Comentarios, logs, textos de la UI y documentos en español rioplatense («Elegí», «Activalo»). Identificadores y mensajes de commit en inglés.
+- **Todo texto visible se traduce:** `L.T("…")` o `L.F("… {0}", x)` en C#, `{l:T '…'}` en XAML (con `xmlns:l="clr-namespace:Prisma.App.Localization"`). La clave es el texto en español. Al agregar o cambiar uno, sumalo a los cinco `src/Prisma.Core/Localization/*.json`: si falta, `dotnet test` falla. Logs y reportes no se traducen.
 - La lógica sin Win32, COM ni WPF va en `Prisma.Core`, con test. `Prisma.App` no tiene tests.
 - Los servicios se crean y conectan en `AppServices` y la UI llega a ellos con `App.Services` (en cada archivo, `S`). No hay contenedor de DI ni MVVM: es code-behind.
 - Todo corre en el hilo de la UI. Los avisos que llegan de otros hilos pasan por `Dispatcher.BeginInvoke`.

@@ -70,6 +70,7 @@ Rutas relativas a `src/Prisma.App`, salvo las que empiezan con `Core/` (`src/Pri
 | Sacar una versión pública | `/release` (en `.claude/`); la CI en `.github/workflows/build.yml` (raíz) |
 | El sitio o la política de privacidad | Repo `Prisma-Page`: `index.html`, `privacidad.html` |
 | Licencia y créditos | `LICENSE`, `THIRD-PARTY-NOTICES.md` (raíz; se copian junto al exe) |
+| Idiomas: textos, traducciones, idioma en uso | `Core/Localization/L.cs` y `Core/Localization/*.json`; en XAML, `Localization/T.cs` (`{l:T '…'}`); selector en `UI/Pages/GeneralPage` |
 | Parseo de atajos y conflictos | `Interop/HotkeyManager.cs`, `Interop/KnownShortcuts.cs`, `UI/Controls/HotkeyBox.cs` |
 | P/Invoke de Win32 | `Interop/Native.cs` |
 | **Panel rápido (clic izquierdo)** | |
@@ -146,6 +147,8 @@ Los avisos entre partes son eventos de C# comunes. Quien muestra estado en panta
 
 **Paquete de la Store.** `packaging/build-msix.ps1` publica la app *self-contained* en `build/msix/layout`, genera los logos desde `assets/prisma-1024.png` (cinco escalas, y el ícono de la barra en tamaños exactos con y sin placa), arma `resources.pri` con `makepri` para que Windows elija el tamaño, completa `packaging/AppxManifest.xml` con `identity.json` y la versión (`X.Y.Z.0`) y arma `build/msix/Prisma-X.Y.Z.0-x64.msix` con `makeappx`. Con `-Sign` lo firma con un certificado de prueba para instalarlo en local. Empaquetada, la app se detecta con `AppEnvironment.IsPackaged` y cambia tres cosas: el inicio con Windows usa la `StartupTask` del manifiesto (`AutoStart`), el TAP se carga desde la carpeta del paquete sin copiarlo (`TapClient`) y las rutas que se abren con el shell se traducen (`ShellPath`).
 
+**Idioma.** Al crear `AppServices`, antes de cualquier ventana o menú, `L.Load(L.Resolve(General.Language, cultura de Windows))` carga el JSON embebido del idioma. Cada texto de la UI pasa por `L.T("…")` / `L.F("… {0}", x)` en C# o `{l:T '…'}` en XAML, con el texto en español como clave; lo que falte en un idioma se ve en español. Cambiar el idioma en General guarda la opción y ofrece «Reiniciar ahora» (`App.Restart`): los textos se traducen al crearse, así que no cambian en caliente. El test `LocalizationTests.EveryTextIsTranslated` lee el código y falla si un texto no está en todos los JSON o si una traducción cambia los `{0}`.
+
 **Release.** Se sube `<Version>` en `Directory.Build.props`, se escribe `docs/releases/vX.Y.Z.md` y se empuja el tag `vX.Y.Z`. La CI verifica que el tag, la versión y las notas coincidan antes de compilar, y publica el release con `Prisma-X.Y.Z-win-x64.zip`, su `.sha256` y las notas como texto. Los pasos, incluida la Store, están en la skill `release`.
 
 **Barra de tareas.** Hooks de eventos de ventanas → espera de 40 ms → `Evaluate` arma la lista de ventanas por monitor → `TaskbarStateResolver` elige la apariencia de cada barra → se aplica el acento a esa ventana y se le manda al TAP su estado (`WM_SET_TASKBAR`, con el HWND de la barra). Además, el de la principal va como estado por defecto (`SET_FLAGS` + `SET_BACKDROP`): es el único que entiende un TAP v1/v2. Cada 1,5 s se reaplica, porque explorer a veces lo resetea.
@@ -178,6 +181,10 @@ Los avisos entre partes son eventos de C# comunes. Quien muestra estado en panta
 | El ajuste manual no pausa la programación | El próximo horario siempre manda. Confirmado por el usuario el 2026-12-16 |
 | El panel resalta el nivel según el brillo real | Marcar «Tarde» con otro brillo en pantalla sería engañoso |
 | Un monitor que reaparece solo recibe el horario si se lo perdió | Reaplicarlo siempre pisaría un ajuste manual en cada reconexión breve |
+| Traducción estilo gettext: el texto en español es la clave, en JSON embebidos en `Prisma.Core` | Los `.resx` obligan a inventar un identificador por texto y separan el texto del código; con la clave en español el código se sigue leyendo igual y lo que falte se ve en español. Va en `Prisma.Core` para que los textos de ahí (días, horarios) también se traduzcan y se puedan testear |
+| Logs, reportes de diagnóstico y textos de los issues quedan en español | Son para el desarrollador, no para el usuario |
+| Idiomas: es, en, pt-BR, fr, de, it. «Automático» cae en inglés si Windows está en otro idioma | Los más usados en Windows con alfabeto latino. Inglés es el más probable de entender |
+| El idioma se aplica al reiniciar | Traducir en caliente exigiría bindings en cada texto; cambiar de idioma es raro |
 | Solo tema oscuro | Un único juego de estilos |
 | Licencia MIT | El 2026-12-17 se comparó el código con TranslucentTB y SoundSwitch (GPL-3.0), EarTrumpet, Twinkle Tray y PowerToys (MIT): solo coinciden técnicas, APIs de Windows y código repetitivo, sin código copiado. Sin obra derivada de GPL, se eligió la licencia más simple y compatible con la Store. **Antes de copiar o traducir código de un proyecto GPL, consultar: obligaría a cambiar la licencia de todo Prisma** |
 | MSIX *self-contained*, armado con `makeappx` y no con un proyecto de empaquetado | La Store no instala el runtime de .NET de escritorio. Un script no depende de Visual Studio y se puede correr en la CI |
@@ -219,6 +226,7 @@ Relevamiento del 2026-12-16, hecho leyendo el código y el log. Sale de leer el 
 | A7 | Horarios según el amanecer y el atardecer |
 | A8 | Editar las reglas por app de la barra desde la UI (hoy, solo en el JSON) |
 | A9 | Flechas del teclado para mover la lupa de a un píxel |
+| A10 | Más idiomas (chino simplificado, japonés, ruso…): agregar el código en `L.Languages`, el JSON y la línea del manifiesto. Las traducciones actuales las hizo Claude: conviene que alguien nativo las revise |
 
 ### Para la Store
 
@@ -228,6 +236,7 @@ Lo que falta para publicar el MSIX. Cuando estén todos, se habilita la sección
 |---|---|---|
 | S1 | Probar el MSIX instalado: que la barra se vuelva transparente con el TAP cargado desde `WindowsApps`, que el inicio con Windows funcione, que tome la configuración de una versión zip anterior y que «Abrir carpeta» muestre los archivos. Después, pasar el Windows App Certification Kit (`appcert.exe`, como administrador) | El código ya está (`packaging/`, `AutoStart`, `TapClient`, `ShellPath`), pero sin instalarlo no se probó |
 | S2 | Primer envío en certificación (Store ID `9PP3V7G8XRQS`), con publicación automática al aprobarse: paquete con identidad real, gratis, IARC (Todos / PEGI 3) y la ficha en español (`packaging/store/es/`) | La reserva del nombre vence el 2027-03-17 |
+| S3 | Segundo envío, con el paquete en seis idiomas: la Store pide una ficha por idioma del manifiesto (en, pt-BR, fr, de, it), con su texto, capturas de la app en ese idioma y mockups (`packaging/store/<idioma>/`, como `es/`) | El primer envío se mandó solo en español, antes de traducir la app |
 
 ### Distribución
 

@@ -35,16 +35,16 @@ public static class AudioIcons
 
     public static string Kind(AudioDevice device) => device.FormFactor switch
     {
-        FormFactor.Speakers => "Altavoces",
-        FormFactor.Headphones => "Auriculares",
-        FormFactor.Headset => "Auriculares con micrófono",
-        FormFactor.Handset => "Teléfono",
-        FormFactor.Microphone => "Micrófono",
-        FormFactor.DigitalAudioDisplayDevice => "Monitor / TV",
-        FormFactor.Spdif => "Salida digital (S/PDIF)",
-        FormFactor.LineLevel => "Línea",
-        FormFactor.RemoteNetworkDevice => "Dispositivo en red",
-        _ => device.Flow == AudioFlow.Playback ? "Salida" : "Entrada",
+        FormFactor.Speakers => L.T("Altavoces"),
+        FormFactor.Headphones => L.T("Auriculares"),
+        FormFactor.Headset => L.T("Auriculares con micrófono"),
+        FormFactor.Handset => L.T("Teléfono"),
+        FormFactor.Microphone => L.T("Micrófono"),
+        FormFactor.DigitalAudioDisplayDevice => L.T("Monitor / TV"),
+        FormFactor.Spdif => L.T("Salida digital (S/PDIF)"),
+        FormFactor.LineLevel => L.T("Línea"),
+        FormFactor.RemoteNetworkDevice => L.T("Dispositivo en red"),
+        _ => device.Flow == AudioFlow.Playback ? L.T("Salida") : L.T("Entrada"),
     };
 
     // ------------------------------------------------------------------ ícono de Windows

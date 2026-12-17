@@ -11,6 +11,14 @@ public partial class App : Application
     private const string MutexName = "Prisma.SingleInstance.eedf8256";
     private Mutex? _mutex;
     private bool _crashReported;
+    private bool _restart;
+
+    /// <summary>Cierra Prisma y lo vuelve a abrir.</summary>
+    public static void Restart()
+    {
+        ((App)Current)._restart = true;
+        Current.Shutdown();
+    }
 
     public static AppServices Services { get; private set; } = null!;
 
@@ -81,6 +89,19 @@ public partial class App : Application
         try { Services?.Dispose(); }
         catch (Exception ex) { Log.Error("Dispose", ex); }
         _mutex?.Dispose();
+        // Reinicio pedido (por ejemplo, al cambiar el idioma): con el mutex ya cerrado, la nueva instancia es la primera.
+        if (_restart && Environment.ProcessPath is { } exe)
+        {
+            // Empaquetada, se abre por su AUMID: así arranca con la identidad del paquete.
+            try
+            {
+                if (AppEnvironment.IsPackaged)
+                    System.Diagnostics.Process.Start("explorer.exe", @"shell:AppsFolder\" + global::Windows.ApplicationModel.Package.Current.Id.FamilyName + "!Prisma");
+                else
+                    System.Diagnostics.Process.Start(exe);
+            }
+            catch (Exception ex) { Log.Error("No se pudo reiniciar", ex); }
+        }
         base.OnExit(e);
     }
 }

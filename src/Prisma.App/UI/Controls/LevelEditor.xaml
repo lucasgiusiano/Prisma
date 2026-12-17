@@ -1,9 +1,10 @@
 <UserControl x:Class="Prisma.App.UI.Controls.LevelEditor"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:Prisma.App.Localization">
     <StackPanel>
         <!-- mismo brillo para todos -->
-        <RadioButton x:Name="AllMode" GroupName="LevelMode" Content="Mismo brillo en todos los monitores" FontSize="13.5"
+        <RadioButton x:Name="AllMode" GroupName="LevelMode" Content="{l:T 'Mismo brillo en todos los monitores'}" FontSize="13.5"
                      Checked="Mode_Checked" Margin="0,0,0,8" />
         <Grid x:Name="AllPanel" Margin="28,0,0,14">
             <Grid.ColumnDefinitions>
@@ -19,7 +20,7 @@
         </Grid>
 
         <!-- por monitor -->
-        <RadioButton x:Name="PerMode" GroupName="LevelMode" Content="Distinto en cada monitor" FontSize="13.5"
+        <RadioButton x:Name="PerMode" GroupName="LevelMode" Content="{l:T 'Distinto en cada monitor'}" FontSize="13.5"
                      Checked="Mode_Checked" Margin="0,0,0,8" />
         <StackPanel x:Name="PerPanel" Margin="28,0,0,6">
             <ItemsControl x:Name="MonitorRows">
@@ -33,7 +34,7 @@
                                 <ColumnDefinition Width="52" />
                             </Grid.ColumnDefinitions>
                             <CheckBox IsChecked="{Binding Include}" VerticalAlignment="Center" Margin="0,0,4,0"
-                                      ToolTip="Si está desmarcado, este monitor no se toca." />
+                                      ToolTip="{l:T 'Si está desmarcado, este monitor no se toca.'}" />
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
                                 <TextBlock Text="{Binding Name}" FontSize="13" TextTrimming="CharacterEllipsis" />
                                 <TextBlock Text="{Binding Caption}" Style="{StaticResource Caption}" FontSize="11" />
@@ -47,21 +48,21 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <TextBlock Style="{StaticResource Caption}" Text="Los monitores desmarcados quedan como estén." />
+            <TextBlock Style="{StaticResource Caption}" Text="{l:T 'Los monitores desmarcados quedan como estén.'}" />
         </StackPanel>
 
         <WrapPanel Margin="0,10,0,0">
             <Button Padding="12,5" Margin="0,0,8,0" Click="UseCurrent_Click"
-                    ToolTip="Copia el brillo que tienen ahora los monitores">
+                    ToolTip="{l:T 'Copia el brillo que tienen ahora los monitores'}">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE7F4;" FontSize="13" Margin="0,0,8,0" />
-                    <TextBlock Text="Usar el brillo actual" />
+                    <TextBlock Text="{l:T 'Usar el brillo actual'}" />
                 </StackPanel>
             </Button>
-            <Button Padding="12,5" Click="Try_Click" ToolTip="Aplica estos valores ahora a los monitores">
+            <Button Padding="12,5" Click="Try_Click" ToolTip="{l:T 'Aplica estos valores ahora a los monitores'}">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE768;" FontSize="13" Margin="0,0,8,0" />
-                    <TextBlock Text="Probar" />
+                    <TextBlock Text="{l:T 'Probar'}" />
                 </StackPanel>
             </Button>
         </WrapPanel>

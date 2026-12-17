@@ -132,7 +132,7 @@ internal sealed class OverlayWindow : Window
             _canvas.Children.Add(_sizeLabel);
             _sizeLabel.Visibility = Visibility.Collapsed;
             _root.Children.Add(_canvas);
-            AddHint("Arrastrá para extraer texto   ·   Shift: una sola línea   ·   Esc: cancelar");
+            AddHint(L.T("Arrastrá para extraer texto   ·   Shift: una sola línea   ·   Esc: cancelar"));
         }
         else
         {
@@ -141,7 +141,7 @@ internal sealed class OverlayWindow : Window
             _canvas.Children.Add(_colorLabel);
             _canvas.Visibility = Visibility.Collapsed;
             _root.Children.Add(_canvas);
-            AddHint("Clic: copiar color   ·   Rueda: zoom   ·   Esc: cancelar");
+            AddHint(L.T("Clic: copiar color   ·   Rueda: zoom   ·   Esc: cancelar"));
         }
 
         SourceInitialized += (_, _) =>

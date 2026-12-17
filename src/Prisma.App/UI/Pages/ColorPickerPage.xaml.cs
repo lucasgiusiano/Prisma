@@ -57,7 +57,7 @@ public partial class ColorPickerPage : UserControl
                 S.Osd.ShowMessage("\uE7BA", Tools.ClipboardHelper.FailedMessage);
                 return;
             }
-            S.Osd.ShowMessage("", $"{row.Value} copiado");
+            S.Osd.ShowMessage("", L.F("{0} copiado", row.Value));
         }
     }
 }

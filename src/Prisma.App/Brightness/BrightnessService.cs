@@ -179,10 +179,10 @@ public sealed class BrightnessService : IDisposable
     private static string Friendly(DisplayConfig.Target? target, string? physicalDescription, int index)
     {
         if (!string.IsNullOrWhiteSpace(target?.FriendlyName)) return target!.FriendlyName;
-        if (target?.IsInternal == true) return "Pantalla integrada";
+        if (target?.IsInternal == true) return L.T("Pantalla integrada");
         if (!string.IsNullOrWhiteSpace(physicalDescription) && !physicalDescription.Contains("Generic", StringComparison.OrdinalIgnoreCase))
             return physicalDescription;
-        return $"Pantalla {index}";
+        return L.F("Pantalla {0}", index);
     }
 
     private static void Release(DisplayMonitor m)
@@ -309,7 +309,7 @@ public sealed class BrightnessService : IDisposable
         var supported = Monitors.Where(m => m.IsSupported).ToList();
         if (supported.Count == 0) return;
         foreach (var m in supported) m.Brightness += direction * Math.Max(1, _settings.Step);
-        HotkeyChanged?.Invoke((int)supported.Average(m => m.Brightness), "Brillo");
+        HotkeyChanged?.Invoke((int)supported.Average(m => m.Brightness), L.T("Brillo"));
     }
 
     public void ApplyPreset(BrightnessPreset preset, bool fromHotkey = false)
@@ -372,11 +372,11 @@ public sealed class BrightnessService : IDisposable
     /// <summary>Texto corto de un brillo: "Todos al 80%" o "P27FBA 80% · C24F390 60%".</summary>
     public string Describe(IBrightnessValues v)
     {
-        if (v.PerMonitor.Count == 0) return v.Global is { } g ? $"Todos al {g}%" : "Sin brillo definido";
+        if (v.PerMonitor.Count == 0) return v.Global is { } g ? L.F("Todos al {0}%", g) : L.T("Sin brillo definido");
         var parts = Monitors.Where(m => v.PerMonitor.ContainsKey(m.Id)).Select(m => $"{m.Name} {v.PerMonitor[m.Id]}%").ToList();
         var unknown = v.PerMonitor.Keys.Count(id => Monitors.All(m => m.Id != id));
-        if (unknown > 0) parts.Add($"+{unknown} desconectado(s)");
-        if (v.Global is { } rest) parts.Add($"el resto {rest}%");
+        if (unknown > 0) parts.Add(L.F("+{0} desconectado(s)", unknown));
+        if (v.Global is { } rest) parts.Add(L.F("el resto {0}%", rest));
         return string.Join(" · ", parts);
     }
 

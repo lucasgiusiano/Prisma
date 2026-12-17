@@ -48,22 +48,22 @@ public static class Labels
 {
     public static readonly AccentOption[] Accents =
     [
-        new(AccentType.Normal, "Normal (Windows)"),
-        new(AccentType.Opaque, "Opaco"),
-        new(AccentType.Clear, "Transparente"),
-        new(AccentType.Blur, "Desenfoque"),
-        new(AccentType.Acrylic, "Acrílico"),
+        new(AccentType.Normal, L.T("Normal (Windows)")),
+        new(AccentType.Opaque, L.T("Opaco")),
+        new(AccentType.Clear, L.T("Transparente")),
+        new(AccentType.Blur, L.T("Desenfoque")),
+        new(AccentType.Acrylic, L.T("Acrílico")),
     ];
 
     public static string State(TaskbarState s) => s switch
     {
-        TaskbarState.Desktop => "Escritorio",
-        TaskbarState.VisibleWindow => "Ventana visible",
-        TaskbarState.MaximizedWindow => "Ventana maximizada",
-        TaskbarState.StartOpened => "Inicio abierto",
-        TaskbarState.SearchOpened => "Búsqueda abierta",
-        TaskbarState.TaskViewOpened => "Vista de tareas",
-        TaskbarState.BatterySaver => "Ahorro de batería",
+        TaskbarState.Desktop => L.T("Escritorio"),
+        TaskbarState.VisibleWindow => L.T("Ventana visible"),
+        TaskbarState.MaximizedWindow => L.T("Ventana maximizada"),
+        TaskbarState.StartOpened => L.T("Inicio abierto"),
+        TaskbarState.SearchOpened => L.T("Búsqueda abierta"),
+        TaskbarState.TaskViewOpened => L.T("Vista de tareas"),
+        TaskbarState.BatterySaver => L.T("Ahorro de batería"),
         _ => s.ToString(),
     };
 }
