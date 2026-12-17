@@ -182,7 +182,7 @@ Relevamiento del 2026-12-16, hecho leyendo el código y el log. Sale de leer el 
 | C12 | Si falla la captura de pantalla, el selector de color y el OCR no vuelven a abrir hasta reiniciar | `OverlaySession.RunAsync` |
 | C13 | Ejecutar una versión de desarrollo deja el inicio de Windows apuntando a ella | `AutoStart.Apply` |
 | C14 | `HiddenMonitors` existe en la configuración pero nadie la usa | `AppSettings`: implementar (A3) o borrar |
-| C15 | El estado por barra y el desenfoque con radio (TAP v3) compilan pero no se probaron con explorer reiniciado. Si `bound` < `fill` en el log, no se encontró el `DesktopWindowXamlSource` en el árbol | `ExplorerTap.cpp` → `ResolveTaskbar`, `MakeBlurBrush` |
+| C15 | TAP v3 verificado el 2026-12-17 (build 26300): cada fondo se asocia a su barra y el desenfoque con radio funciona en la principal. Falta ver el secundario en estado de desenfoque. Si `bound` < `fill` en el log, no se encontró el `DesktopWindowXamlSource` en el árbol | `ExplorerTap.cpp` → `ResolveTaskbar`, `MakeBlurBrush` |
 
 ### Para agregar
 
