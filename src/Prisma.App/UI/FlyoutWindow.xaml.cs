@@ -314,7 +314,7 @@ public partial class FlyoutWindow : Window
         Native.SetWindowPos(hwnd, Native.HWND_TOPMOST, r.Left, y, 0, 0, Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
     }
 
-    private void HideFlyout()
+    public void HideFlyout()
     {
         if (!IsVisible) return;
         // Si el menú ⋯ está abierto, el panel pierde el foco pero no hay que cerrarlo.

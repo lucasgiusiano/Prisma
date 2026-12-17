@@ -27,6 +27,7 @@ public sealed class AppServices : IDisposable
     public MixerService Mixer { get; }
 
     private FlyoutWindow? _flyout;
+    private DateTime _ignoreSelectUntil;
     private SettingsWindow? _settingsWindow;
     private OsdWindow? _osd;
     private DeviceToastWindow? _deviceToast;
@@ -167,7 +168,15 @@ public sealed class AppServices : IDisposable
         {
             case TrayIcon.NIN_SELECT:
             case TrayIcon.NIN_KEYSELECT:
+                // El segundo clic de un doble clic puede llegar también como NIN_SELECT: no reabrir el panel.
+                if (DateTime.UtcNow < _ignoreSelectUntil) break;
                 ToggleFlyout(x, y);
+                break;
+            case Native.WM_LBUTTONDBLCLK:
+                // El primer clic ya abrió el panel: se cierra y se abre la configuración.
+                _ignoreSelectUntil = DateTime.UtcNow.AddMilliseconds(500);
+                _flyout?.HideFlyout();
+                ShowSettings();
                 break;
             case Native.WM_CONTEXTMENU:
                 ShowContextMenu(x, y);

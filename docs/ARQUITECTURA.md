@@ -55,7 +55,7 @@ Rutas relativas a `src/Prisma.App`, salvo las que empiezan con `Core/` (`src/Pri
 |---|---|
 | **General** | |
 | Arranque, instancia única, errores no controlados | `App.xaml.cs` |
-| Qué servicio se conecta con cuál, registro de atajos, menú de clic derecho, tooltip | `Services/AppServices.cs` |
+| Qué servicio se conecta con cuál, registro de atajos, clics en el ícono (doble clic → configuración), menú de clic derecho, tooltip | `Services/AppServices.cs` |
 | Una opción de configuración | `Core/Settings/AppSettings.cs` (audio: `AudioSettings.cs`) y su página en `UI/Pages/` |
 | Cómo se guarda o se detectan cambios | `Services/SettingsService.cs`, `Core/Settings/JsonStore.cs` |
 | Inicio con Windows | `Services/AutoStart.cs` |

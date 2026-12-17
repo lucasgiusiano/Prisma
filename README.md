@@ -14,7 +14,7 @@
 | **Mantener despierto** | PowerToys Awake | `SetThreadExecutionState`, con duración y atajo. |
 | **Diagnóstico** | — | Reportes automáticos cuando una actualización de Windows rompe algo (ver abajo). |
 
-Atajos por defecto: `Win+Shift+C` (color) y `Win+Shift+E` (texto). Clic izquierdo en el ícono abre el panel rápido; clic derecho, el menú.
+Atajos por defecto: `Win+Shift+C` (color) y `Win+Shift+E` (texto). Clic izquierdo en el ícono abre el panel rápido; doble clic, la configuración; clic derecho, el menú.
 
 ## Compilar
 
