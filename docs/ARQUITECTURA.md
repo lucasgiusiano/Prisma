@@ -1,6 +1,6 @@
 # Arquitectura de Prisma
 
-Guía para empezar a trabajar rápido en el proyecto. Qué hace cada módulo para el usuario está en el [README](../README.md). Las instrucciones para Claude Code y el proceso de release viven en un repo privado (`Prisma-Dev`) que se clona en `.claude/`; este repo lo ignora.
+Guía para empezar a trabajar rápido en el proyecto. Qué hace cada módulo para el usuario está en el [README](../README.md). Las instrucciones para Claude Code y el proceso de release están en `.claude/`.
 
 Última revisión completa: 2026-12-16.
 
@@ -41,7 +41,7 @@ Prisma.exe (WPF, un proceso, casi todo en el hilo de la UI)
 | `native/ExplorerTap` | DLL que se inyecta en explorer para modificar el XAML de la barra |
 | `tests/Prisma.Core.Tests` | xUnit, todo en `CoreTests.cs` |
 | `docs/releases` | Notas de cada versión (`vX.Y.Z.md`): son el texto del release de GitHub |
-| `.claude/` (ignorado) | Repo privado `Prisma-Dev`: instrucciones para Claude Code y la skill `/release`, incluida la futura publicación en la Store |
+| `.claude/` | Instrucciones para Claude Code (`CLAUDE.md`), su `settings.json` y las skills `/release` (incluida la futura publicación en la Store) y `/sync`. `settings.local.json` está ignorado |
 | Repo `Prisma-Page` (aparte) | El sitio <https://prisma.lucasgiusiano.uy> y su política de privacidad, publicados por Netlify |
 
 | Datos en disco | Contenido |
@@ -177,7 +177,7 @@ Los avisos entre partes son eventos de C# comunes. Quien muestra estado en panta
 | Distribución en zip *framework-dependent*, sin instalador | Primera versión: lo mínimo que funciona. Si falta el runtime de .NET, Windows ofrece instalarlo. El instalador real va a ser el MSIX de la Store |
 | El tag manda y la CI verifica versión y notas | Un tag que no coincide con `<Version>` publicaría un exe con otro número; se corta antes de compilar |
 | La skill `release` solo se lanza a mano | Publicar es visible para todos y no se deshace |
-| Archivos de Claude Code en un repo privado aparte, clonado en `.claude/` | GitHub no tiene ramas privadas: en un repo público todo es público. Así el repo queda limpio y esos archivos siguen disponibles en cualquier PC. El historial anterior al 2026-12-17 conserva el `CLAUDE.md` viejo; se decidió no reescribirlo porque no tiene nada sensible |
+| Archivos de Claude Code en `.claude/`, dentro del repo público | Se probó tenerlos en un repo privado aparte (`Prisma-Dev`) clonado en `.claude/`, y se descartó el 2026-12-17: no tienen nada sensible y el segundo repo solo sumaba pasos (clonarlo en cada PC, commitear y sincronizar por separado). Lo único local, `settings.local.json`, está en `.gitignore` |
 | Sitio estático (HTML y CSS, con un script opcional) | No necesita build. La versión y el tamaño de la descarga los lee de la API de GitHub, así que no hay que tocar el sitio en cada release. Sin cookies, estadísticas ni recursos de terceros, para que la política de privacidad sea corta y cierta |
 
 ## Pendientes

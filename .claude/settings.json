@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "ClaudeInChromeDomain(github.com)",
+      "ClaudeInChromeDomain(127.0.0.1:8765)",
+      "mcp__claude-in-chrome__browser_batch",
+      "mcp__claude-in-chrome__tabs_context_mcp"
+    ]
+  }
+}
