@@ -16,3 +16,6 @@ TestResults/
 *.p12
 *.cer
 .env
+
+# Páginas intermedias de make_mockups.py
+packaging/store/*/_html/

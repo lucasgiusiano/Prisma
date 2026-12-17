@@ -1,6 +1,9 @@
-"""Genera los mockups de la ficha de la Store (es) con Edge sin interfaz.
-Uso: python make_mockups.py <carpeta_raw> <logo.svg> <salida>"""
-import pathlib, subprocess, sys
+"""Genera los mockups de la ficha de la Store con Edge sin interfaz.
+Uso: python make_mockups.py <carpeta_raw> <logo.svg> <salida>
+Los textos de las capturas están en español. Para otro idioma, poné en <salida> un
+textos.json con siete pares [título, texto], en el orden de `slides` (el título
+admite <br> y <span> para el degradé)."""
+import json, pathlib, subprocess, sys
 
 raw, logo, out = map(pathlib.Path, sys.argv[1:4])
 out.mkdir(parents=True, exist_ok=True)
@@ -74,6 +77,11 @@ slides = [
      "Por 30 minutos, unas horas o sin límite. Desde la bandeja.",
      "07-mantener-despierto.png", True),
 ]
+custom = out / "textos.json"
+if custom.exists():
+    pairs = json.loads(custom.read_text(encoding="utf-8"))
+    assert len(pairs) == len(slides), f"textos.json tiene {len(pairs)} pares y hacen falta {len(slides)}"
+    slides = [(n, t2, x2, s, p) for (n, _, _, s, p), (t2, x2) in zip(slides, pairs)]
 for n, t, x, s, p in slides:
     slide(f"captura-{n}", t, x, s, p)
 

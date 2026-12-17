@@ -224,13 +224,13 @@ Relevamiento del 2026-12-16, hecho leyendo el código y el log. Sale de leer el 
 
 ### Para la Store
 
-Lo que falta para publicar el MSIX. Cuando estén todos, se habilita la sección «Microsoft Store» de la skill `release`.
+Lo que falta para que la Store quede al día. Cada versión sale también por la Store con la sección 7 de la skill `release` (paquete, ficha y novedades en cada idioma, capturas y mockups, envío).
 
 | # | Qué | Por qué |
 |---|---|---|
 | S1 | Probar el MSIX instalado: que la barra se vuelva transparente con el TAP cargado desde `WindowsApps`, que el inicio con Windows funcione, que tome la configuración de una versión zip anterior y que «Abrir carpeta» muestre los archivos. Después, pasar el Windows App Certification Kit (`appcert.exe`, como administrador) | El código ya está (`packaging/`, `AutoStart`, `TapClient`, `ShellPath`), pero sin instalarlo no se probó |
 | S2 | Primer envío en certificación (Store ID `9PP3V7G8XRQS`), con publicación automática al aprobarse: paquete con identidad real, gratis, IARC (Todos / PEGI 3) y la ficha en español (`packaging/store/es/`) | La reserva del nombre vence el 2027-03-17 |
-| S3 | Segundo envío, con el paquete en nueve idiomas: la Store pide una ficha por idioma del manifiesto (en, pt-BR, fr, de, it, zh-Hans, ja, ru), con su texto, capturas de la app en ese idioma y mockups (`packaging/store/<idioma>/`, como `es/`) | El primer envío se mandó solo en español, antes de traducir la app |
+| S3 | Segundo envío, con el paquete en nueve idiomas: la Store pide una ficha por idioma del manifiesto (en, pt-BR, fr, de, it, zh-Hans, ja, ru), con su texto, capturas de la app en ese idioma y mockups (`packaging/store/<idioma>/`, como `es/`; los textos de los mockups van en `<idioma>/textos.json`) | El primer envío se mandó solo en español, antes de traducir la app |
 
 ### Distribución
 
