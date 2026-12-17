@@ -74,12 +74,12 @@ El release tiene que tener el zip, el `.sha256` y las notas. Bajá el zip y comp
 
 ## 7. Microsoft Store
 
-> **Todavía no está habilitado.** Hoy Prisma se distribuye solo como zip. Para la Store hace falta empaquetarla en MSIX, y eso requiere los cambios de la tabla «Para la Store» en `docs/ARQUITECTURA.md` → Pendientes (S1–S5). Hasta que estén hechos, saltá esta sección y avisale al usuario que la Store queda pendiente.
+> **Todavía no está habilitado.** El paquete MSIX ya se arma (`packaging/`), pero faltan los pendientes de la tabla «Para la Store» en `docs/ARQUITECTURA.md` (S1–S4): probarlo instalado, la identidad real y la ficha. Hasta que estén hechos, saltá esta sección y avisale al usuario que la Store queda pendiente. **La reserva del nombre vence el 2027-03-17** si no se envía antes.
 
 Cuando esté habilitada, en cada versión:
 
 1. La versión del paquete es `X.Y.Z.0`: la Store exige que el cuarto número sea 0. Sale de `<Version>`; no la cambies a mano en el manifiesto.
-2. Generá el `.msixupload` x64 (el comando exacto se documenta en CLAUDE.md al resolver S1) y verificalo con el Windows App Certification Kit antes de subirlo.
+2. Generá el paquete con `.\packaging\build-msix.ps1` (sale `build\msix\Prisma-X.Y.Z.0-x64.msix`; `identity.json` tiene que tener `Pending: false`) y verificalo con el Windows App Certification Kit antes de subirlo: `appcert.exe test -appxpackagepath <msix> -reportoutputpath build\msix\wack.xml`, como administrador.
 3. Instalá el MSIX en limpio y probá lo que cambia respecto del zip: que la barra se vuelva transparente (que explorer cargue la DLL desde el paquete), que arranque con Windows (StartupTask) y que la configuración se conserve al actualizar.
 4. Subilo desde Partner Center (*Apps y juegos → Prisma → Nuevo envío*), o con la Microsoft Store Developer CLI (`msstore publish`). Reutilizá la ficha del envío anterior y actualizá «Novedades de esta versión» con un resumen de `docs/releases/vX.Y.Z.md`.
 5. URL de la política de privacidad para la ficha: `https://prisma.lucasgiusiano.uy/privacidad` (también responde `/privacy`). Sitio web: `https://prisma.lucasgiusiano.uy`.

@@ -72,7 +72,7 @@ public sealed class TapClient : IDisposable
     /// <summary>
     /// explorer deja la DLL cargada (fijada) hasta que se reinicia. Se inyecta una copia con hash
     /// en %LOCALAPPDATA%\Prisma\tap para que el archivo de la carpeta de la app nunca quede bloqueado
-    /// (se puede recompilar/actualizar sin reiniciar explorer).
+    /// (se puede recompilar/actualizar sin reiniciar explorer). Solo en la versión zip.
     /// </summary>
     private static string StageDll()
     {
@@ -187,9 +187,16 @@ public sealed class TapClient : IDisposable
             return;
         }
 
+        // En la versión de la Store se carga la del paquete: una copia en LocalAppData quedaría en la carpeta
+        // privada del paquete, que explorer no ve. Tampoco hace falta: cada actualización se instala en una
+        // carpeta nueva, así que la DLL que explorer tiene fijada nunca bloquea la siguiente.
         string dll;
-        try { dll = StageDll(); }
-        catch (Exception ex) { Log.Warn("No se pudo copiar la DLL a LocalAppData, se usa la original: " + ex.Message); dll = DllPath; }
+        if (AppEnvironment.IsPackaged) dll = DllPath;
+        else
+        {
+            try { dll = StageDll(); }
+            catch (Exception ex) { Log.Warn("No se pudo copiar la DLL a LocalAppData, se usa la original: " + ex.Message); dll = DllPath; }
+        }
 
         int hr = 0;
         for (var i = 1; i <= 10; i++)

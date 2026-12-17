@@ -40,15 +40,18 @@ Prisma.exe (WPF, un proceso, casi todo en el hilo de la UI)
 | `src/Prisma.App` | Servicios, interop y UI |
 | `native/ExplorerTap` | DLL que se inyecta en explorer para modificar el XAML de la barra |
 | `tests/Prisma.Core.Tests` | xUnit, todo en `CoreTests.cs` |
+| `packaging` | Paquete MSIX de la Store: plantilla del manifiesto, identidad (`identity.json`) y `build-msix.ps1` |
 | `docs/releases` | Notas de cada versión (`vX.Y.Z.md`): son el texto del release de GitHub |
-| `.claude/` | Instrucciones para Claude Code (`CLAUDE.md`), su `settings.json` y las skills `/release` (incluida la futura publicación en la Store) y `/sync`. `settings.local.json` está ignorado |
+| `.claude/` | Instrucciones para Claude Code (`CLAUDE.md`), su `settings.json` y las skills `/release` (incluida la publicación en la Store) y `/sync`. `settings.local.json` está ignorado |
 | Repo `Prisma-Page` (aparte) | El sitio <https://prisma.lucasgiusiano.uy> y su política de privacidad, publicados por Netlify |
 
 | Datos en disco | Contenido |
 |---|---|
 | `%APPDATA%\Prisma\settings.json` | Toda la configuración menos la barra |
 | `%APPDATA%\Prisma\taskbar.json` | La barra, con el formato de TranslucentTB. Se recarga solo si se edita a mano |
-| `%LOCALAPPDATA%\Prisma\logs`, `reports`, `tap` | Log, reportes y copia de la DLL que se inyecta |
+| `%LOCALAPPDATA%\Prisma\logs`, `reports`, `tap` | Log, reportes y copia de la DLL que se inyecta (`tap` solo en la versión zip) |
+
+En la versión de la Store, Windows guarda los archivos **nuevos** de AppData en `%LOCALAPPDATA%\Packages\<familia>\LocalCache\Roaming|Local\Prisma`, y modifica en su lugar los que ya existían (los de una versión zip anterior). La app ve las dos cosas juntas, pero los programas de afuera no: por eso lo que se abre con el shell pasa por `AppEnvironment.ShellPath`.
 
 ## Mapa: quiero cambiar…
 
@@ -61,7 +64,8 @@ Rutas relativas a `src/Prisma.App`, salvo las que empiezan con `Core/` (`src/Pri
 | Qué servicio se conecta con cuál, registro de atajos, clics en el ícono (doble clic → configuración), menú de clic derecho, tooltip | `Services/AppServices.cs` |
 | Una opción de configuración | `Core/Settings/AppSettings.cs` (audio: `AudioSettings.cs`) y su página en `UI/Pages/` |
 | Cómo se guarda o se detectan cambios | `Services/SettingsService.cs`, `Core/Settings/JsonStore.cs` |
-| Inicio con Windows | `Services/AutoStart.cs` |
+| Inicio con Windows | `Services/AutoStart.cs` (clave `Run` o, en la Store, `StartupTask`) |
+| Paquete de la Store (manifiesto, logos, identidad) | `packaging/` (raíz) |
 | Publicar e instalar en esta PC | `build.ps1` (raíz del repo) |
 | Sacar una versión pública | `/release` (en `.claude/`); la CI en `.github/workflows/build.yml` (raíz) |
 | El sitio o la política de privacidad | Repo `Prisma-Page`: `index.html`, `privacidad.html` |
@@ -140,6 +144,8 @@ Los avisos entre partes son eventos de C# comunes. Quien muestra estado en panta
 
 **Instalar.** `build.ps1 -Install` publica, le pide a Prisma que se cierre (`Prisma.exe --exit` → `WM_EXIT` a la ventana oculta; si no responde en 5 s, lo termina), reemplaza la carpeta instalada y lo abre. Si la copia falla, vuelve la versión anterior.
 
+**Paquete de la Store.** `packaging/build-msix.ps1` publica la app *self-contained* en `build/msix/layout`, genera los logos desde `assets/prisma-256.png`, completa `packaging/AppxManifest.xml` con `identity.json` y la versión (`X.Y.Z.0`) y arma `build/msix/Prisma-X.Y.Z.0-x64.msix` con `makeappx`. Con `-Sign` lo firma con un certificado de prueba para instalarlo en local. Empaquetada, la app se detecta con `AppEnvironment.IsPackaged` y cambia tres cosas: el inicio con Windows usa la `StartupTask` del manifiesto (`AutoStart`), el TAP se carga desde la carpeta del paquete sin copiarlo (`TapClient`) y las rutas que se abren con el shell se traducen (`ShellPath`).
+
 **Release.** Se sube `<Version>` en `Directory.Build.props`, se escribe `docs/releases/vX.Y.Z.md` y se empuja el tag `vX.Y.Z`. La CI verifica que el tag, la versión y las notas coincidan antes de compilar, y publica el release con `Prisma-X.Y.Z-win-x64.zip`, su `.sha256` y las notas como texto. Los pasos, incluida la Store, están en la skill `release`.
 
 **Barra de tareas.** Hooks de eventos de ventanas → espera de 40 ms → `Evaluate` arma la lista de ventanas por monitor → `TaskbarStateResolver` elige la apariencia de cada barra → se aplica el acento a esa ventana y se le manda al TAP su estado (`WM_SET_TASKBAR`, con el HWND de la barra). Además, el de la principal va como estado por defecto (`SET_FLAGS` + `SET_BACKDROP`): es el único que entiende un TAP v1/v2. Cada 1,5 s se reaplica, porque explorer a veces lo resetea.
@@ -174,6 +180,9 @@ Los avisos entre partes son eventos de C# comunes. Quien muestra estado en panta
 | Un monitor que reaparece solo recibe el horario si se lo perdió | Reaplicarlo siempre pisaría un ajuste manual en cada reconexión breve |
 | Solo tema oscuro | Un único juego de estilos |
 | Licencia MIT | El 2026-12-17 se comparó el código con TranslucentTB y SoundSwitch (GPL-3.0), EarTrumpet, Twinkle Tray y PowerToys (MIT): solo coinciden técnicas, APIs de Windows y código repetitivo, sin código copiado. Sin obra derivada de GPL, se eligió la licencia más simple y compatible con la Store. **Antes de copiar o traducir código de un proyecto GPL, consultar: obligaría a cambiar la licencia de todo Prisma** |
+| MSIX *self-contained*, armado con `makeappx` y no con un proyecto de empaquetado | La Store no instala el runtime de .NET de escritorio. Un script no depende de Visual Studio y se puede correr en la CI |
+| Sin la capacidad restringida `unvirtualizedResources` | Necesita aprobación de Microsoft. Alcanza con cargar el TAP desde el paquete y traducir las rutas que se abren con el shell |
+| Si Windows abre una segunda copia al iniciar sesión, se cierra sin abrir nada | Con la versión zip y la de la Store instaladas, arrancan las dos: la segunda no tiene que abrir la configuración. Una clave `Run` de la versión zip no se puede borrar desde el paquete, porque Windows aísla sus escrituras en el registro |
 | Distribución en zip *framework-dependent*, sin instalador | Primera versión: lo mínimo que funciona. Si falta el runtime de .NET, Windows ofrece instalarlo. El instalador real va a ser el MSIX de la Store |
 | El tag manda y la CI verifica versión y notas | Un tag que no coincide con `<Version>` publicaría un exe con otro número; se corta antes de compilar |
 | La skill `release` solo se lanza a mano | Publicar es visible para todos y no se deshace |
@@ -217,11 +226,10 @@ Lo que falta para publicar el MSIX. Cuando estén todos, se habilita la sección
 
 | # | Qué | Por qué |
 |---|---|---|
-| S1 | Empaquetar en MSIX x64 con `runFullTrust` (proyecto de empaquetado o MSIX de proyecto único), con la versión del paquete `X.Y.Z.0` derivada de `<Version>` | Es el formato que firma Microsoft y evita SmartScreen |
-| S2 | Inicio con Windows con `windows.startupTask` cuando la app corre empaquetada | La clave `Run` no sirve: la ruta en `WindowsApps` cambia con cada actualización (`AutoStart.Apply`) |
-| S3 | Que explorer encuentre la DLL del TAP | `TapClient` la copia a `%LOCALAPPDATA%\Prisma\tap`, pero en MSIX esa escritura puede quedar virtualizada y explorer no la ve. Cargarla desde la carpeta del paquete o declarar `unvirtualizedResources` |
-| S4 | Migrar la configuración de la versión zip y que no convivan las dos | `%APPDATA%` también puede quedar redirigido, y las dos comparten el mutex |
-| S5 | Ficha: capturas, clasificación IARC, notas para el revisor sobre la inyección en explorer. La política de privacidad ya está en <https://prisma.lucasgiusiano.uy/privacidad> | Requisitos de Partner Center |
+| S1 | Probar el MSIX instalado: que la barra se vuelva transparente con el TAP cargado desde `WindowsApps`, que el inicio con Windows funcione, que tome la configuración de una versión zip anterior y que «Abrir carpeta» muestre los archivos. Después, pasar el Windows App Certification Kit (`appcert.exe`, como administrador) | El código ya está (`packaging/`, `AutoStart`, `TapClient`, `ShellPath`), pero sin instalarlo no se probó |
+| S2 | Poner la identidad real en `packaging/identity.json` y `Pending: false` | Sale de Partner Center → Identidad del producto. El nombre ya está reservado; hay que enviar antes del 2027-03-17 o se pierde |
+| S3 | Ficha: capturas, clasificación IARC, notas para el revisor sobre la inyección en explorer y el uso de `runFullTrust`. La política de privacidad ya está en <https://prisma.lucasgiusiano.uy/privacidad> | Requisitos de Partner Center |
+| S4 | Íconos con `targetsize` para la barra de tareas y el menú Inicio | Hoy hay un solo tamaño por logo: Windows los escala. Hace falta generar `resources.pri` con `makepri` |
 
 ### Distribución
 

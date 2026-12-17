@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Plantilla del manifiesto MSIX. build-msix.ps1 reemplaza los $Token$ con identity.json y la versión. -->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap desktop rescap">
+
+  <Identity Name="$IdentityName$" Publisher="$Publisher$" Version="$Version$" ProcessorArchitecture="x64" />
+
+  <Properties>
+    <DisplayName>$DisplayName$</DisplayName>
+    <PublisherDisplayName>$PublisherDisplayName$</PublisherDisplayName>
+    <Logo>Images\StoreLogo.png</Logo>
+    <Description>Barra de tareas transparente, brillo de los monitores, audio y herramientas de Windows en una sola app de bandeja.</Description>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="es" />
+  </Resources>
+
+  <Applications>
+    <Application Id="Prisma" Executable="Prisma.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="$DisplayName$"
+        Description="Barra de tareas, monitores, audio y herramientas de Windows en una sola app."
+        BackgroundColor="transparent"
+        Square150x150Logo="Images\Square150x150Logo.png"
+        Square44x44Logo="Images\Square44x44Logo.png">
+        <uap:DefaultTile Wide310x150Logo="Images\Wide310x150Logo.png" />
+      </uap:VisualElements>
+      <Extensions>
+        <!-- Inicio con Windows. La app la activa o desactiva según su configuración (Services/AutoStart.cs). -->
+        <desktop:Extension Category="windows.startupTask" Executable="Prisma.exe" EntryPoint="Windows.FullTrustApplication">
+          <desktop:StartupTask TaskId="PrismaStartup" Enabled="false" DisplayName="Prisma" />
+        </desktop:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <!-- App de escritorio: usa Win32, COM y carga su DLL en explorer. -->
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>

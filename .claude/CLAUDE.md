@@ -37,6 +37,7 @@ dotnet test tests/Prisma.Core.Tests      # tests (solo cubren Prisma.Core)
 .\build.ps1                              # DLL nativa + app, y la ejecuta (Developer PowerShell for VS 2022)
 .\build.ps1 -Publish                     # deja todo en .\publish
 .\build.ps1 -Install                     # publica y reemplaza la instalada: cierra el Prisma abierto, pedir permiso antes
+.\packaging\build-msix.ps1 [-Sign]       # paquete MSIX de la Store en build\msix (-Sign: firma de prueba para instalarlo en local)
 ```
 
 Versiones públicas: `/release` (skill en `.claude/skills/release`). La CI publica el release cuando llega un tag `vX.Y.Z`, que tiene que coincidir con `<Version>` de `Directory.Build.props` y tener sus notas en `docs/releases/vX.Y.Z.md`.
@@ -67,7 +68,8 @@ Solo hace falta recompilar la DLL nativa si cambia `native/ExplorerTap/`. Fuera 
 - **Protocolo del TAP:** `native/ExplorerTap/Protocol.h` y `Taskbar/TapProtocol.cs` son espejo. Si cambia uno, cambia el otro; si cambia la capacidad, sube `PRISMA_TAP_VERSION`.
 - **El TAP queda cargado en explorer** hasta que explorer se reinicia: una DLL nueva no se usa antes.
 - **Portapapeles:** `ClipboardHelper.SetText` puede fallar. Mirá lo que devuelve antes de avisar «copiado».
-- **`build.ps1`** va en UTF-8 con BOM: sin BOM, PowerShell 5.1 lee mal los acentos.
+- **`build.ps1` y `packaging/build-msix.ps1`** van en UTF-8 con BOM: sin BOM, PowerShell 5.1 lee mal los acentos.
 - **COM:** lo que se abre en `Audio/` se libera con `CoreAudio.Release`. Los `MixerSnapshot` se cierran con `Dispose`.
 - **Licencia MIT:** no copies ni traduzcas código de TranslucentTB ni de SoundSwitch (GPL-3.0): obligaría a pasar todo Prisma a GPL. Se pueden mirar para entender una técnica y escribirla de nuevo. Una dependencia nueva va a `THIRD-PARTY-NOTICES.md`.
+- **Versión de la Store (MSIX):** Windows redirige los archivos nuevos de AppData y las escrituras en HKCU a una zona privada del paquete. Una ruta que se abre con el shell pasa por `AppEnvironment.ShellPath`, y lo que dependa del registro o de rutas fijas se separa con `AppEnvironment.IsPackaged`.
 - **Botones marcables (`ToggleButton`) enlazados:** el clic cambia `IsChecked` y pisa el binding `OneWay`. Después del clic hay que reasignar `ItemsSource`.

@@ -1,0 +1,8 @@
+{
+  "_comment": "Identidad del paquete. Los valores reales salen de Partner Center → Prisma → Administración de productos → Identidad del producto. Mientras Pending sea true, el paquete sirve para probar en local, no para la Store.",
+  "Pending": true,
+  "IdentityName": "LucasGiusiano.Prisma.Dev",
+  "Publisher": "CN=Prisma Dev",
+  "PublisherDisplayName": "Lucas Giusiano",
+  "DisplayName": "Prisma"
+}

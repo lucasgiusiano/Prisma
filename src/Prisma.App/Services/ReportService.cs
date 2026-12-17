@@ -59,7 +59,8 @@ public sealed class ReportService
 
     public static void Open(string path)
     {
-        try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); }
+        // Lo abre un programa de afuera: en la versión de la Store necesita la ruta real (ver ShellPath).
+        try { Process.Start(new ProcessStartInfo(AppEnvironment.ShellPath(path)) { UseShellExecute = true }); }
         catch (Exception ex) { Log.Error("No se pudo abrir " + path, ex); }
     }
 

@@ -11,3 +11,8 @@ TestResults/
 *.zip
 # Configuración local de Claude Code (la compartida, .claude/settings.json, sí va)
 .claude/settings.local.json
+# Certificados de firma y variables locales: nunca al repo
+*.pfx
+*.p12
+*.cer
+.env

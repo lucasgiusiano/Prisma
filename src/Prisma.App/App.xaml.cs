@@ -18,11 +18,15 @@ public partial class App : Application
     {
         _mutex = new Mutex(true, MutexName, out var isFirst);
         var exitOnly = e.Args.Contains("--exit", StringComparer.OrdinalIgnoreCase); // lo usa build.ps1 -Install
+        // --tray: la clave Run de la versión zip. StartupTask: la de la Store. En los dos casos lo abrió Windows, no el usuario.
+        var trayOnly = e.Args.Contains("--tray", StringComparer.OrdinalIgnoreCase) || AutoStart.LaunchedByStartupTask();
         if (!isFirst || exitOnly)
         {
             // Ya hay una instancia: pedirle que muestre la configuración (o que se cierre) y salir.
+            // Si la abrió Windows al iniciar sesión (por ejemplo, la versión zip y la de la Store
+            // instaladas a la vez), se sale sin abrir nada: la que ya corre se queda.
             var host = Native.FindWindow(null, HostWindow.Title);
-            if (host != IntPtr.Zero)
+            if (host != IntPtr.Zero && (exitOnly || !trayOnly))
                 Native.PostMessage(host, exitOnly ? HostWindow.WM_EXIT : HostWindow.WM_SHOW_SETTINGS, IntPtr.Zero, IntPtr.Zero);
             Shutdown();
             return;
@@ -39,7 +43,6 @@ public partial class App : Application
         Services = new AppServices();
         await Services.StartAsync();
 
-        var trayOnly = e.Args.Contains("--tray", StringComparer.OrdinalIgnoreCase);
         if (!trayOnly || !Services.Settings.App.General.FirstRunCompleted)
         {
             Services.ShowSettings();
